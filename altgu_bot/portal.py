@@ -1,13 +1,12 @@
 """Работа с личным кабинетом: вход и получение HTML-страниц.
 
-Сначала пробуем быстрый прямой HTTP-вход через httpx (без запуска тяжёлого Chrome).
-Если портал требует JS или HTTP-вход не прошёл, клиент откатывается на облегчённый
-Selenium. Дальше страницы по умолчанию берутся обычным HTTP-запросом с cookie.
+Если задана переменная PROXY_URL, все HTTP-запросы к lk.asu.ru идут через прокси.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from dataclasses import dataclass
 
 import httpx
@@ -52,7 +51,7 @@ class PortalUnavailable(PortalError):
 @dataclass(frozen=True)
 class Page:
     path: str
-    marker_css: str  # селектор таблицы, по которому понимаем, что страница загрузилась
+    marker_css: str
 
 
 PLAN_PAGE = Page("/student/plan/", "table.decanat-student-plan")
@@ -73,8 +72,32 @@ def has_marker(html: str, css: str) -> bool:
 
 class PortalClient:
 
+    def __init__(self, base_url: str, fetch_mode: str = "auto", max_browsers: int = 2,
+                 page_timeout: int = 20, http_timeout: int = 15) -> None:
+        self._base = base_url.rstrip("/")
+        self._mode = fetch_mode
+        self._slots = asyncio.Semaphore(max_browsers)
+        self._page_timeout = page_timeout
+        self._http_timeout = http_timeout
+        self._proxy = os.getenv("PROXY_URL", "").strip() or None
+
+    def _client(self, cookies: Cookies | None = None, headers: dict[str, str] | None = None) -> httpx.AsyncClient:
+        jar = httpx.Cookies()
+        for c in (cookies or []):
+            jar.set(c["name"], c["value"], domain=c.get("domain", ""), path=c.get("path", "/"))
+        base_headers = {"User-Agent": USER_AGENT}
+        if headers:
+            base_headers.update(headers)
+        return httpx.AsyncClient(
+            base_url=self._base,
+            cookies=jar,
+            headers=base_headers,
+            proxy=self._proxy,
+            timeout=self._http_timeout,
+            follow_redirects=True,
+        )
+
     async def fetch_path(self, path: str, cookies: Cookies) -> str:
-        """Загружает произвольный относительный путь (например, конкретное письмо)."""
         if not path.startswith("/"):
             path = "/" + path
         return await self.fetch(Page(path, "body"), cookies)
@@ -87,22 +110,11 @@ class PortalClient:
         referer: str = "/student/cert/",
         as_text: bool = False,
     ) -> bytes | dict | str:
-        """Отправляет POST /ajax/ с cookie пользователя."""
-        jar = httpx.Cookies()
-        for c in cookies:
-            jar.set(c["name"], c["value"], domain=c.get("domain", ""), path=c.get("path", "/"))
         headers = {
-            "User-Agent": USER_AGENT,
             "X-Requested-With": "XMLHttpRequest",
             "Referer": f"{self._base}{referer}",
         }
-        async with httpx.AsyncClient(
-            base_url=self._base,
-            cookies=jar,
-            headers=headers,
-            timeout=self._http_timeout,
-            follow_redirects=True,
-        ) as client:
+        async with self._client(cookies=cookies, headers=headers) as client:
             resp = await client.post("/ajax/", data=payload)
             resp.raise_for_status()
             if binary:
@@ -114,11 +126,7 @@ class PortalClient:
             return resp.json()
 
     async def search_users(self, query: str, cookies: Cookies) -> list[dict[str, str]]:
-        """Ищет пользователей ЛК АлтГУ через /users/index_select_popup.php с параметром person_fio."""
-        jar = httpx.Cookies()
-        for c in cookies:
-            jar.set(c["name"], c["value"], domain=c.get("domain", ""), path=c.get("path", "/"))
-        headers = {"User-Agent": USER_AGENT, "Referer": f"{self._base}/messages/?action=new"}
+        headers = {"Referer": f"{self._base}/messages/?action=new"}
         params = {
             "jscomponent": "users_messages",
             "jscript": "select_users",
@@ -126,13 +134,7 @@ class PortalClient:
             "category": "all",
             "person_fio": query,
         }
-        async with httpx.AsyncClient(
-            base_url=self._base,
-            cookies=jar,
-            headers=headers,
-            timeout=self._http_timeout,
-            follow_redirects=True,
-        ) as client:
+        async with self._client(cookies=cookies, headers=headers) as client:
             resp = await client.get("/users/index_select_popup.php", params=params)
             resp.raise_for_status()
             if looks_like_login_page(resp.text):
@@ -163,7 +165,6 @@ class PortalClient:
             return users[:25]
 
     async def send_message(self, user_id_to: str, subject: str, body: str, cookies: Cookies, reply_to: str = "") -> None:
-        """Отправляет сообщение на /messages/?action=add."""
         html = await self.fetch(NEW_MESSAGE_PAGE, cookies)
         soup = BeautifulSoup(html, "lxml")
         id_from_node = soup.select_one("input[name='id_user_from']")
@@ -180,28 +181,12 @@ class PortalClient:
             "title": subject,
             "message_text": body,
         }
-        jar = httpx.Cookies()
-        for c in cookies:
-            jar.set(c["name"], c["value"], domain=c.get("domain", ""), path=c.get("path", "/"))
-        async with httpx.AsyncClient(
-            base_url=self._base,
-            cookies=jar,
-            headers={"User-Agent": USER_AGENT, "Referer": f"{self._base}/messages/?action=new"},
-            timeout=self._http_timeout,
-            follow_redirects=True,
-        ) as client:
+        headers = {"Referer": f"{self._base}/messages/?action=new"}
+        async with self._client(cookies=cookies, headers=headers) as client:
             resp = await client.post("/messages/?action=add", data=payload)
             resp.raise_for_status()
             if looks_like_login_page(resp.text):
                 raise SessionExpired("Сессия истекла")
-
-    def __init__(self, base_url: str, fetch_mode: str = "auto", max_browsers: int = 2,
-                 page_timeout: int = 20, http_timeout: int = 15) -> None:
-        self._base = base_url.rstrip("/")
-        self._mode = fetch_mode
-        self._slots = asyncio.Semaphore(max_browsers)  # ограничиваем число одновременных Chrome
-        self._page_timeout = page_timeout
-        self._http_timeout = http_timeout
 
     # ---------- публичный API ----------
 
@@ -211,23 +196,25 @@ class PortalClient:
         except LoginFailed:
             raise
         except Exception as exc:
-            logger.info("HTTP-вход не сработал (%s), пробую через браузер", type(exc).__name__)
+            logger.warning("HTTP-вход не сработал (%s): %s", type(exc).__name__, exc)
+            if self._proxy:
+                raise PortalUnavailable("Не удалось войти через прокси") from exc
 
         async with self._slots:
             return await asyncio.to_thread(self._login_sync, login, password)
 
     async def fetch(self, page: Page, cookies: Cookies) -> str:
-        if self._mode in ("auto", "http"):
+        if self._mode in ("auto", "http") or self._proxy:
             try:
                 html = await self._fetch_http(page, cookies)
             except httpx.HTTPError as exc:
                 logger.warning("HTTP-запрос к %s не удался: %s", page.path, exc)
-                if self._mode == "http":
+                if self._mode == "http" or self._proxy:
                     raise PortalUnavailable("Портал не отвечает") from exc
             else:
                 if looks_like_login_page(html):
                     raise SessionExpired("Сессия истекла")
-                if self._mode == "http" or has_marker(html, page.marker_css):
+                if self._mode == "http" or self._proxy or has_marker(html, page.marker_css):
                     return html
                 logger.info("На %s нет таблицы в HTTP-ответе, пробую браузер", page.path)
 
@@ -240,15 +227,7 @@ class PortalClient:
     # ---------- HTTP ----------
 
     async def _login_http(self, login: str, password: str) -> Cookies:
-        jar = httpx.Cookies()
-        headers = {"User-Agent": USER_AGENT, "Referer": f"{self._base}/"}
-        async with httpx.AsyncClient(
-            base_url=self._base,
-            cookies=jar,
-            headers=headers,
-            timeout=self._http_timeout,
-            follow_redirects=True,
-        ) as client:
+        async with self._client(headers={"Referer": f"{self._base}/"}) as client:
             get_resp = await client.get("/")
             get_resp.raise_for_status()
             soup = BeautifulSoup(get_resp.text, "lxml")
@@ -286,13 +265,7 @@ class PortalClient:
             ]
 
     async def _fetch_http(self, page: Page, cookies: Cookies) -> str:
-        jar = httpx.Cookies()
-        for c in cookies:
-            jar.set(c["name"], c["value"], domain=c.get("domain", ""), path=c.get("path", "/"))
-        async with httpx.AsyncClient(
-            base_url=self._base, cookies=jar, headers={"User-Agent": USER_AGENT},
-            timeout=self._http_timeout, follow_redirects=True,
-        ) as client:
+        async with self._client(cookies=cookies) as client:
             response = await client.get(page.path)
             response.raise_for_status()
             return response.text
@@ -335,7 +308,6 @@ class PortalClient:
                 raise LoginFailed("После отправки формы кнопка выхода не появилась") from exc
             return driver.get_cookies()
         except WebDriverException as exc:
-            # логин и пароль в логи не пишем
             logger.error("Браузер или портал недоступны при входе: %s", type(exc).__name__)
             raise PortalUnavailable("Не удалось открыть личный кабинет") from exc
         finally:
@@ -346,19 +318,19 @@ class PortalClient:
         driver = None
         try:
             driver = self._new_driver()
-            driver.get(self._base)  # нужен домен, чтобы добавить cookie
+            driver.get(self._base)
             for cookie in cookies:
                 try:
                     driver.add_cookie({k: v for k, v in cookie.items() if k in ALLOWED_COOKIE_KEYS})
                 except WebDriverException:
                     continue
             driver.get(self._base + page.path)
-            try:  # ждём таблицу, а не спим фиксированные 3 секунды
+            try:
                 WebDriverWait(driver, self._page_timeout).until(
                     EC.presence_of_element_located((By.CSS_SELECTOR, page.marker_css))
                 )
             except TimeoutException:
-                pass  # вернём что есть: парсер сообщит, что данных нет
+                pass
             return driver.page_source
         except WebDriverException as exc:
             logger.error("Браузер не смог открыть %s: %s", page.path, type(exc).__name__)
