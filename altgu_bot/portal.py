@@ -59,6 +59,9 @@ class Page:
 PLAN_PAGE = Page("/student/plan/", "table.decanat-student-plan")
 MESSAGES_PAGE = Page("/messages/?limit=100", "table.list_table")
 TIMETABLE_PAGE = Page("/timetable/", "table.timetable-week")
+CERT_PAGE = Page("/student/cert/", "div.cert-form")
+ORDERS_PAGE = Page("/student/orders/", "div.decanat-orders")
+NEW_MESSAGE_PAGE = Page("/messages/?action=new", "form")
 
 
 def looks_like_login_page(html: str) -> bool:
@@ -70,6 +73,130 @@ def has_marker(html: str, css: str) -> bool:
 
 
 class PortalClient:
+
+    async def fetch_path(self, path: str, cookies: Cookies) -> str:
+        """Загружает произвольный относительный путь (например, конкретное письмо)."""
+        if not path.startswith("/"):
+            path = "/" + path
+        return await self.fetch(Page(path, "body"), cookies)
+
+    async def post_ajax(
+        self,
+        payload: dict[str, str],
+        cookies: Cookies,
+        binary: bool = False,
+        referer: str = "/student/cert/",
+        as_text: bool = False,
+    ) -> bytes | dict | str:
+        """Отправляет POST /ajax/ с cookie пользователя."""
+        jar = httpx.Cookies()
+        for c in cookies:
+            jar.set(c["name"], c["value"], domain=c.get("domain", ""), path=c.get("path", "/"))
+        headers = {
+            "User-Agent": USER_AGENT,
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": f"{self._base}{referer}",
+        }
+        async with httpx.AsyncClient(
+            base_url=self._base,
+            cookies=jar,
+            headers=headers,
+            timeout=self._http_timeout,
+            follow_redirects=True,
+        ) as client:
+            resp = await client.post("/ajax/", data=payload)
+            resp.raise_for_status()
+            if binary:
+                return resp.content
+            if looks_like_login_page(resp.text):
+                raise SessionExpired("Сессия истекла")
+            if as_text:
+                return resp.text
+            return resp.json()
+
+    async def search_users(self, query: str, cookies: Cookies) -> list[dict[str, str]]:
+        """Ищет пользователей ЛК АлтГУ через /users/index_select_popup.php с параметром person_fio."""
+        jar = httpx.Cookies()
+        for c in cookies:
+            jar.set(c["name"], c["value"], domain=c.get("domain", ""), path=c.get("path", "/"))
+        headers = {"User-Agent": USER_AGENT, "Referer": f"{self._base}/messages/?action=new"}
+        params = {
+            "jscomponent": "users_messages",
+            "jscript": "select_users",
+            "jsfunction": "setUsers",
+            "category": "all",
+            "person_fio": query,
+        }
+        async with httpx.AsyncClient(
+            base_url=self._base,
+            cookies=jar,
+            headers=headers,
+            timeout=self._http_timeout,
+            follow_redirects=True,
+        ) as client:
+            resp = await client.get("/users/index_select_popup.php", params=params)
+            resp.raise_for_status()
+            if looks_like_login_page(resp.text):
+                raise SessionExpired("Сессия истекла")
+
+            soup = BeautifulSoup(resp.text, "lxml")
+            users: list[dict[str, str]] = []
+            seen: set[str] = set()
+
+            for row in soup.select(".dialog_popup_list table tr, table.list_table tr"):
+                cb = row.select_one("input[type='checkbox'][value]")
+                if not cb:
+                    continue
+                uid = (cb.get("value") or "").strip()
+                if not uid or not uid.isdigit() or uid in seen:
+                    continue
+
+                cells = [
+                    " ".join(td.get_text(" ", strip=True).split())
+                    for td in row.find_all("td")
+                ]
+                # Убираем пустые ячейки и номер строки
+                parts = [c for c in cells if c and not c.isdigit()]
+                label = " · ".join(parts) if parts else f"ID {uid}"
+
+                seen.add(uid)
+                users.append({"id": uid, "name": label[:130]})
+
+            return users[:25]
+
+    async def send_message(self, user_id_to: str, subject: str, body: str, cookies: Cookies, reply_to: str = "") -> None:
+        """Отправляет сообщение на /messages/?action=add."""
+        html = await self.fetch(NEW_MESSAGE_PAGE, cookies)
+        soup = BeautifulSoup(html, "lxml")
+        id_from_node = soup.select_one("input[name='id_user_from']")
+        id_user_from = id_from_node["value"] if id_from_node and id_from_node.get("value") else ""
+
+        payload = {
+            "id_message": "",
+            "from_status": "1",
+            "id_thread": "",
+            "id_origin_message": "",
+            "id_reply_to": reply_to,
+            "id_user_from": id_user_from,
+            "ids_users_to": user_id_to,
+            "title": subject,
+            "message_text": body,
+        }
+        jar = httpx.Cookies()
+        for c in cookies:
+            jar.set(c["name"], c["value"], domain=c.get("domain", ""), path=c.get("path", "/"))
+        async with httpx.AsyncClient(
+            base_url=self._base,
+            cookies=jar,
+            headers={"User-Agent": USER_AGENT, "Referer": f"{self._base}/messages/?action=new"},
+            timeout=self._http_timeout,
+            follow_redirects=True,
+        ) as client:
+            resp = await client.post("/messages/?action=add", data=payload)
+            resp.raise_for_status()
+            if looks_like_login_page(resp.text):
+                raise SessionExpired("Сессия истекла")
+    
     def __init__(self, base_url: str, fetch_mode: str = "auto", max_browsers: int = 2,
                  page_timeout: int = 20, http_timeout: int = 15) -> None:
         self._base = base_url.rstrip("/")
@@ -178,3 +305,5 @@ class PortalClient:
         finally:
             if driver is not None:
                 driver.quit()
+
+

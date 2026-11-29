@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -30,11 +32,6 @@ def _int(env: Mapping[str, str], name: str, default: int) -> int:
 
 
 def _ai_settings(env: Mapping[str, str]) -> dict[str, str | None]:
-    """Выбирает, чем отвечать на вопросы: OpenAI, Gemini или ничем.
-
-    OPENAI_API_KEY имеет приоритет; если его нет, но есть GEMINI_API_KEY — используется Gemini
-    (адрес и модель подставляются сами). Нет ни того ни другого — ИИ-помощник выключен.
-    """
     openai_key = env.get("OPENAI_API_KEY", "").strip()
     gemini_key = env.get("GEMINI_API_KEY", "").strip()
     custom_url = env.get("OPENAI_BASE_URL", "").strip() or None
@@ -57,19 +54,21 @@ def _ai_settings(env: Mapping[str, str]) -> dict[str, str | None]:
 class Settings:
     bot_token: str
     portal_url: str = "https://lk.asu.ru"
-    fetch_mode: str = "auto"  # auto | http | selenium
+    fetch_mode: str = "auto"
     ai_api_key: str | None = None
     ai_model: str = DEFAULT_OPENAI_MODEL
-    ai_base_url: str | None = None  # None — официальный сервер OpenAI
+    ai_base_url: str | None = None
     timezone: str = "Asia/Barnaul"
-    session_ttl: int = 3600  # сколько секунд хранить сессию пользователя
+    session_ttl: int = 2592000  # 30 дней постоянного хранения сессии
     max_login_attempts: int = 3
-    login_window: int = 600  # окно подсчёта неудачных попыток, секунд
-    max_browsers: int = 2  # одновременно запущенных Chrome
+    login_window: int = 600
+    max_browsers: int = 1
+    upstash_url: str | None = None
+    upstash_token: str | None = None
+    fernet_key: bytes = b""
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
-        """Читает настройки из переменных окружения (и из файла .env)."""
         if env is None:
             load_dotenv()
             env = os.environ
@@ -82,6 +81,9 @@ class Settings:
         if mode not in FETCH_MODES:
             raise ConfigError(f"FETCH_MODE должен быть одним из {sorted(FETCH_MODES)}, получено: {mode!r}")
 
+        raw_secret = env.get("SECRET_KEY", "").strip() or token
+        fernet_key = base64.urlsafe_b64encode(hashlib.sha256(raw_secret.encode("utf-8")).digest())
+
         return cls(
             bot_token=token,
             portal_url=(env.get("PORTAL_URL", "").strip() or cls.portal_url).rstrip("/"),
@@ -92,4 +94,7 @@ class Settings:
             max_login_attempts=_int(env, "MAX_LOGIN_ATTEMPTS", cls.max_login_attempts),
             login_window=_int(env, "LOGIN_WINDOW", cls.login_window),
             max_browsers=_int(env, "MAX_BROWSERS", cls.max_browsers),
+            upstash_url=env.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/") or None,
+            upstash_token=env.get("UPSTASH_REDIS_REST_TOKEN", "").strip() or None,
+            fernet_key=fernet_key,
         )

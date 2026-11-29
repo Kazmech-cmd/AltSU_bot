@@ -3,13 +3,16 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 
+import uvicorn
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 
 from .ai import Assistant
+from .api import create_api
 from .config import ConfigError, Settings
 from .handlers import App, create_router
 from .portal import PortalClient
@@ -23,7 +26,12 @@ async def main() -> None:
     app = App(
         settings=settings,
         portal=PortalClient(settings.portal_url, settings.fetch_mode, settings.max_browsers),
-        sessions=SessionStore(settings.session_ttl),
+        sessions=SessionStore(
+            settings.session_ttl,
+            upstash_url=settings.upstash_url,
+            upstash_token=settings.upstash_token,
+            fernet_key=settings.fernet_key,
+        ),
         throttle=LoginThrottle(settings.max_login_attempts, settings.login_window),
         plans=TTLStore(600),
         assistant=Assistant(settings.ai_api_key, settings.ai_model, settings.timezone, settings.ai_base_url),
@@ -34,13 +42,17 @@ async def main() -> None:
     dp.include_router(create_router())
     dp["app"] = app
 
-    if app.assistant.enabled:
-        logging.info("ИИ-помощник включён (модель: %s)", settings.ai_model)
-    else:
-        logging.info("ИИ-помощник выключен (нет GEMINI_API_KEY / OPENAI_API_KEY)")
-    logging.info("Бот запускается (режим загрузки страниц: %s)", settings.fetch_mode)
+    web_port = int(os.getenv("PORT") or os.getenv("WEBAPP_PORT", "8000"))
+    api = create_api(app)
+    server = uvicorn.Server(uvicorn.Config(api, host="0.0.0.0", port=web_port, log_level="info"))
+
     await bot.delete_webhook(drop_pending_updates=True)
-    await dp.start_polling(bot)
+    logging.info("Запуск бота и Mini App на порту %s", web_port)
+
+    await asyncio.gather(
+        dp.start_polling(bot),
+        server.serve(),
+    )
 
 
 if __name__ == "__main__":

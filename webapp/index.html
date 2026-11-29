@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ЛК АлтГУ</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23007AFF' stroke-width='2'><path d='M22 10v6M2 10l10-5 10 5-10 5z'/><path d='M6 12v5c3 3 9 3 12 0v-5'/></svg>" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      /* Светлая тема Apple Campus (iOS Grouped) */
+      --bg: #F2F2F7;
+      --card: #FFFFFF;
+      --card-elevated: #FFFFFF;
+      --fill: rgba(120, 120, 128, 0.12);
+      --fill-strong: rgba(120, 120, 128, 0.2);
+      --text: #1C1C1E;
+      --text-secondary: #6E6E73;
+      --hint: #8E8E93;
+      --separator: rgba(60, 60, 67, 0.12);
+
+      --accent: #007AFF;
+      --accent-soft: rgba(0, 122, 255, 0.12);
+      --accent-text: #FFFFFF;
+
+      --ok-bg: rgba(52, 199, 89, 0.14);
+      --ok-text: #248A3D;
+      --warn-bg: rgba(255, 149, 0, 0.14);
+      --warn-text: #C96A00;
+      --err-bg: rgba(255, 59, 48, 0.13);
+      --err-text: #D70015;
+
+      --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+      --tabbar-bg: rgba(255, 255, 255, 0.88);
+    }
+
+    html.dark {
+      /* Тёмная тема Apple Campus (OLED) */
+      --bg: #000000;
+      --card: #1C1C1E;
+      --card-elevated: #2C2C2E;
+      --fill: rgba(120, 120, 128, 0.24);
+      --fill-strong: rgba(120, 120, 128, 0.36);
+      --text: #FFFFFF;
+      --text-secondary: #AEAEB2;
+      --hint: #8E8E93;
+      --separator: rgba(84, 84, 88, 0.45);
+
+      --accent: #0A84FF;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --accent-text: #FFFFFF;
+
+      --ok-bg: rgba(48, 209, 88, 0.18);
+      --ok-text: #32D74B;
+      --warn-bg: rgba(255, 159, 10, 0.18);
+      --warn-text: #FF9F0A;
+      --err-bg: rgba(255, 69, 58, 0.18);
+      --err-text: #FF453A;
+
+      --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.05);
+      --tabbar-bg: rgba(28, 28, 30, 0.88);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.4;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    body {
+      padding: 14px 16px calc(92px + env(safe-area-inset-bottom));
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.22s cubic-bezier(0.25, 1, 0.5, 1); }
+
+    /* Иконки */
+    .ico {
+      width: 16px;
+      height: 16px;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .ico-sm { width: 13px; height: 13px; }
+    .ico-lg { width: 26px; height: 26px; }
+
+    /* Верхняя шапка в стиле iOS Large Title */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 2px 16px;
+    }
+    .topbar h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      line-height: 1.15;
+    }
+    .topbar-sub {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--hint);
+      margin-top: 2px;
+    }
+
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--separator);
+      box-shadow: var(--card-shadow);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.14s ease, background-color 0.15s ease;
+    }
+    .icon-btn:active { transform: scale(0.95); background: var(--fill); }
+    .icon-btn.danger { color: var(--err-text); }
+
+    /* Карточки Bento */
+    .card {
+      width: 100%;
+      max-width: 100%;
+      background: var(--card);
+      border-radius: 18px;
+      padding: 15px 16px;
+      margin-bottom: 10px;
+      box-shadow: var(--card-shadow);
+      border: 1px solid var(--separator);
+      overflow: hidden;
+      transition: transform 0.15s ease;
+    }
+    .card.clickable { cursor: pointer; }
+    .card.clickable:active { transform: scale(0.985); }
+
+    /* Бейджи */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--fill);
+      color: var(--text-secondary);
+      max-width: 100%;
+      white-space: normal;
+      word-break: break-word;
+    }
+    .badge.accent { background: var(--accent-soft); color: var(--accent); }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge.err { background: var(--err-bg); color: var(--err-text); }
+
+    /* Горизонтальный скролл пилюль (дни / курсы / группы) */
+    .strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 1px 14px;
+      scrollbar-width: none;
+      max-width: 100%;
+    }
+    .strip::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--separator);
+      background: var(--card);
+      box-shadow: var(--card-shadow);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, background-color 0.18s ease, color 0.18s ease;
+    }
+    .chip:active { transform: scale(0.95); }
+    .chip.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    /* Кастомный список выбора (справки) */
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .choice-item {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 13px;
+      border: 1.5px solid var(--separator);
+      background: var(--fill);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 500;
+      line-height: 1.35;
+      cursor: pointer;
+      white-space: normal;
+      word-break: break-word;
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .choice-item:active { transform: scale(0.985); }
+    .choice-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Живой виджет текущей / следующей пары */
+    .live-widget {
+      background: var(--card);
+      border: 1px solid var(--separator);
+      box-shadow: var(--card-shadow);
+      border-radius: 18px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .live-widget-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .live-widget-timer {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .live-widget-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-bottom: 8px;
+    }
+    .live-progress {
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: var(--fill);
+      overflow: hidden;
+    }
+    .live-progress-bar {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    /* Карточки расписания */
+    .lesson-card {
+      display: flex;
+      gap: 13px;
+      align-items: stretch;
+    }
+    .lesson-time-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 50px;
+      flex-shrink: 0;
+      padding-right: 11px;
+      border-right: 1px solid var(--separator);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .lesson-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 13.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lesson-hours {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 5px;
+    }
+    .lesson-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .lesson-time-range {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 3px;
+    }
+    .lesson-title {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.35;
+      margin-bottom: 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .lesson-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Прогресс сессии */
+    .progress-wrap {
+      margin-top: 10px;
+      background: var(--fill);
+      height: 6px;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: var(--ok-text);
+      border-radius: 99px;
+    }
+
+    .hours-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--separator);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .hours-cell span {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--hint);
+      text-transform: uppercase;
+    }
+    .hours-cell strong {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Почта */
+    .msg-header {
+      display: flex;
+      gap: 11px;
+      align-items: center;
+      margin-bottom: 7px;
+    }
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    /* Комментарий методиста в справках */
+    .comment-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: var(--fill);
+      border-radius: 12px;
+      word-break: break-word;
+    }
+
+    /* Модальная шторка iOS Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.42);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 0;
+    }
+    .modal-sheet {
+      width: 100%;
+      max-width: 540px;
+      max-height: 88vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: var(--card-elevated);
+      border-top: 1px solid var(--separator);
+      border-radius: 22px 22px 0 0;
+      padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.16);
+    }
+
+    .field {
+      width: 100%;
+      max-width: 100%;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--separator);
+      background: var(--fill);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .field:focus {
+      border-color: var(--accent);
+      background: var(--card);
+    }
+    .field-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.14s ease, opacity 0.15s ease;
+    }
+    .primary-btn:active { transform: scale(0.98); opacity: 0.9; }
+    .primary-btn:disabled { opacity: 0.5; }
+
+    .secondary-btn {
+      padding: 9px 14px;
+      border: 1px solid var(--separator);
+      border-radius: 12px;
+      background: var(--fill);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.14s ease;
+    }
+    .secondary-btn:active { transform: scale(0.96); }
+
+    /* Нативный iOS Segmented Control */
+    .seg {
+      display: flex;
+      background: var(--fill);
+      padding: 3px;
+      border-radius: 11px;
+      margin-bottom: 14px;
+    }
+    .seg button {
+      flex: 1;
+      border: none;
+      background: none;
+      color: var(--text-secondary);
+      padding: 7px 8px;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .seg button.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Поиск получателя */
+    .user-suggest {
+      background: var(--card);
+      border: 1px solid var(--separator);
+      border-radius: 13px;
+      margin-bottom: 12px;
+      max-height: 170px;
+      overflow-y: auto;
+      box-shadow: var(--card-shadow);
+    }
+    .user-suggest-item {
+      padding: 10px 13px;
+      font-size: 13.5px;
+      border-bottom: 1px solid var(--separator);
+      cursor: pointer;
+    }
+    .user-suggest-item:last-child { border-bottom: none; }
+    .user-suggest-item:active { background: var(--fill); }
+
+    /* Чат ИИ (стиль iMessage) */
+    .chat-bubble {
+      padding: 11px 14px;
+      border-radius: 18px;
+      margin-bottom: 10px;
+      font-size: 14.5px;
+      line-height: 1.42;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .chat-bubble.user {
+      background: var(--accent);
+      color: var(--accent-text);
+      margin-left: 32px;
+      border-bottom-right-radius: 5px;
+    }
+    .chat-bubble.bot {
+      background: var(--card);
+      border: 1px solid var(--separator);
+      box-shadow: var(--card-shadow);
+      margin-right: 18px;
+      border-bottom-left-radius: 5px;
+    }
+    .quick-prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+    .quick-prompt {
+      background: var(--card);
+      border: 1px solid var(--separator);
+      box-shadow: var(--card-shadow);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.12s ease;
+    }
+    .quick-prompt:active { transform: scale(0.95); }
+
+    /* Нижний нативный iOS Tab Bar */
+    .tabbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      background: var(--tabbar-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--separator);
+      padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+      z-index: 50;
+    }
+    .tab-item {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--hint);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 2px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: color 0.15s ease, transform 0.14s ease;
+    }
+    .tab-item:active { transform: scale(0.92); }
+    .tab-item svg {
+      width: 22px;
+      height: 22px;
+      stroke-width: 1.9;
+    }
+    .tab-item.active {
+      color: var(--accent);
+    }
+
+    .skeleton {
+      height: 76px;
+      border-radius: 18px;
+      background: linear-gradient(90deg, var(--card) 25%, var(--fill) 50%, var(--card) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite;
+      margin-bottom: 10px;
+      border: 1px solid var(--separator);
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .sec-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--text-secondary);
+      margin: 14px 4px 8px;
+    }
+    .alert-err {
+      background: var(--err-bg);
+      color: var(--err-text);
+      padding: 11px 13px;
+      border-radius: 13px;
+      font-size: 13.5px;
+      font-weight: 500;
+      margin-bottom: 12px;
+      word-break: break-word;
+    }
+    .alert-ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      padding: 11px 13px;
+      border-radius: 13px;
+      font-size: 13.5px;
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div id="loader" style="padding-top: 24px;">
+    <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+  </div>
+
+  <!-- Экран входа -->
+  <div id="login-view" style="max-width: 400px; margin: 28px auto 0;" class="hidden fade-in">
+    <div style="width:56px;height:56px;border-radius:16px;background:var(--accent);color:var(--accent-text);display:flex;align-items:center;justify-content:center;margin-bottom:16px;box-shadow:0 6px 18px rgba(0, 122, 255, 0.25);">
+      <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+    </div>
+    <h1 style="font-size: 26px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 6px;">Личный кабинет АлтГУ</h1>
+    <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 20px;">
+      Войдите под учётной записью <b>lk.asu.ru</b>. Пароль не сохраняется на сервере.
+    </p>
+    <div id="login-error" class="alert-err hidden"></div>
+    <div class="card" style="padding: 16px;">
+      <label class="field-label">Логин студента</label>
+      <input id="login-input" class="field" type="text" placeholder="Введите логин" autocomplete="username" />
+      <label class="field-label">Пароль</label>
+      <input id="pass-input" class="field" type="password" placeholder="Введите пароль" autocomplete="current-password" style="margin-bottom: 14px;" />
+      <button id="login-btn" class="primary-btn" onclick="doLogin()">Войти в кабинет</button>
+    </div>
+  </div>
+
+  <!-- Основной интерфейс -->
+  <div id="main-view" class="hidden">
+    <div class="topbar">
+      <div>
+        <h1 id="page-title">Расписание</h1>
+        <div class="topbar-sub">АлтГУ · Личный кабинет</div>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="icon-btn" onclick="refreshCurrent()" title="Обновить">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+        <button class="icon-btn danger" onclick="doLogout()">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Выйти</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="tab-timetable" class="fade-in"></div>
+    <div id="tab-plan" class="hidden fade-in"></div>
+
+    <!-- Почта -->
+    <div id="tab-messages" class="hidden fade-in">
+      <div style="margin-bottom: 14px;">
+        <button class="primary-btn" onclick="openComposeModal()">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Написать сообщение</span>
+        </button>
+      </div>
+      <div id="messages-list"></div>
+    </div>
+
+    <!-- Документы -->
+    <div id="tab-docs" class="hidden fade-in">
+      <div class="seg">
+        <button id="seg-certs" class="active" onclick="switchDocsMode('certs')">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Справки</span>
+        </button>
+        <button id="seg-orders" onclick="switchDocsMode('orders')">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
+          <span>Приказы</span>
+        </button>
+      </div>
+      <div id="docs-certs-box"></div>
+      <div id="docs-orders-box" class="hidden"></div>
+    </div>
+
+    <!-- ИИ -->
+    <div id="tab-ai" class="hidden fade-in">
+      <div id="ai-history">
+        <div class="chat-bubble bot">
+          Привет! Я изучил твоё расписание на 2 недели. Спроси меня о парах на сегодня, завтра, следующую неделю или преподавателях.
+        </div>
+      </div>
+      <div class="quick-prompts">
+        <button class="quick-prompt" onclick="sendQuick('Какие пары у меня завтра?')">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Пары завтра</span>
+        </button>
+        <button class="quick-prompt" onclick="sendQuick('Что у меня на следующей неделе?')">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Следующая неделя</span>
+        </button>
+        <button class="quick-prompt" onclick="sendQuick('В какой день меньше всего пар?')">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Свободный день</span>
+        </button>
+      </div>
+      <div class="card" style="padding: 12px;">
+        <textarea id="ai-question" class="field" rows="2" style="margin-bottom: 10px;" placeholder="Напишите вопрос по расписанию..."></textarea>
+        <button id="ai-btn" class="primary-btn" onclick="askAI()">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span>Отправить вопрос</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="tabbar">
+      <button class="tab-item active" data-tab="timetable" onclick="switchTab('timetable', 'Расписание', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span>Пары</span>
+      </button>
+      <button class="tab-item" data-tab="plan" onclick="switchTab('plan', 'Учебный план', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>План</span>
+      </button>
+      <button class="tab-item" data-tab="docs" onclick="switchTab('docs', 'Документы', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>Справки</span>
+      </button>
+      <button class="tab-item" data-tab="messages" onclick="switchTab('messages', 'Сообщения', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        <span>Почта</span>
+      </button>
+      <button class="tab-item" data-tab="ai" onclick="switchTab('ai', 'ИИ-помощник', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>
+        <span>ИИ-бот</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Модальное окно -->
+  <div id="modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal-sheet fade-in">
+      <div style="width:36px;height:4px;border-radius:99px;background:var(--fill-strong);margin:0 auto 14px;"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
+        <h2 id="modal-title" style="font-size:18px; font-weight:700; letter-spacing:-0.3px; word-break:break-word;">Заголовок</h2>
+        <button class="icon-btn" style="padding:7px;" onclick="closeModal()">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    /* Синхронизация светлой / тёмной темы с клиентом Telegram */
+    function syncColorScheme() {
+      const isDark = tg.colorScheme === "dark" ||
+        (!tg.colorScheme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", isDark);
+      try {
+        tg.setHeaderColor(isDark ? "#000000" : "#F2F2F7");
+        tg.setBackgroundColor(isDark ? "#000000" : "#F2F2F7");
+      } catch (_) {}
+    }
+    syncColorScheme();
+    try { tg.onEvent("themeChanged", syncColorScheme); } catch (_) {}
+
+    /* Набор контурных SVG-иконок */
+    const ICONS = {
+      pin: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+      user: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+      reply: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>',
+      plus: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+      download: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+      chat: '<svg class="ico ico-sm" style="margin-top:2px;color:var(--accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      chevron: '<svg class="ico" style="color:var(--hint);" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="9 18 15 12 9 6"/></svg>',
+      send: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>'
+    };
+
+    let currentTab = "timetable";
+    let docsMode = "certs";
+    let timetableCache = null, selectedWeek = "current", selectedDay = null;
+    let planCache = null;
+    let messagesCache = null;
+    let certsCache = null, selectedCertGroupIdx = 0, selectedCertFormId = "";
+    let ordersCache = null, selectedOrderGroup = null;
+    let selectedRecipientId = "", searchTimer = null;
+
+    function haptic(style = "light") { try { tg.HapticFeedback.impactOccurred(style); } catch (_) {} }
+    function esc(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function skeletons(n = 3) { return Array(n).fill('<div class="skeleton"></div>').join(""); }
+
+    function openModal(title, html) {
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-body").innerHTML = html;
+      document.getElementById("modal").classList.remove("hidden");
+    }
+    function closeModal() { document.getElementById("modal").classList.add("hidden"); }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        ...opts,
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": tg.initData || "",
+          ...(opts.headers || {})
+        }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 && url !== "/api/login") { showLogin(); throw new Error("Unauthorized"); }
+      if (!res.ok) throw new Error(data.detail || "Ошибка сервера");
+      return data;
+    }
+
+    function showLogin() {
+      document.getElementById("loader").classList.add("hidden");
+      document.getElementById("main-view").classList.add("hidden");
+      document.getElementById("login-view").classList.remove("hidden");
+    }
+    function showMain() {
+      document.getElementById("loader").classList.add("hidden");
+      document.getElementById("login-view").classList.add("hidden");
+      document.getElementById("main-view").classList.remove("hidden");
+      loadTimetable();
+    }
+
+    async function init() {
+      try {
+        const me = await api("/api/me");
+        if (me.authenticated) showMain(); else showLogin();
+      } catch (_) { showLogin(); }
+    }
+
+    async function doLogin() {
+      const btn = document.getElementById("login-btn");
+      const err = document.getElementById("login-error");
+      err.classList.add("hidden");
+      btn.disabled = true; btn.textContent = "Входим в кабинет...";
+      haptic("medium");
+      try {
+        await api("/api/login", {
+          method: "POST",
+          body: JSON.stringify({
+            login: document.getElementById("login-input").value,
+            password: document.getElementById("pass-input").value
+          })
+        });
+        document.getElementById("pass-input").value = "";
+        showMain();
+      } catch (e) {
+        err.textContent = e.message; err.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Войти в кабинет";
+      }
+    }
+
+    async function doLogout() {
+      haptic("medium");
+      await api("/api/logout", { method: "POST" }).catch(() => {});
+      timetableCache = planCache = messagesCache = certsCache = ordersCache = null;
+      showLogin();
+    }
+
+    function refreshCurrent() {
+      haptic("light");
+      if (currentTab === "timetable") { timetableCache = null; loadTimetable(); }
+      if (currentTab === "plan") { planCache = null; loadPlan(); }
+      if (currentTab === "messages") { messagesCache = null; loadMessages(); }
+      if (currentTab === "docs") {
+        if (docsMode === "certs") { certsCache = null; loadCerts(); }
+        else { ordersCache = null; loadOrders(); }
+      }
+    }
+
+    function switchTab(tab, title, el) {
+      if (currentTab === tab) return;
+      haptic("light");
+      currentTab = tab;
+      document.getElementById("page-title").textContent = title;
+      document.querySelectorAll(".tab-item").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+      ["timetable", "plan", "docs", "messages", "ai"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+      });
+      if (tab === "timetable") loadTimetable();
+      if (tab === "plan") loadPlan();
+      if (tab === "messages") loadMessages();
+      if (tab === "docs") switchDocsMode(docsMode);
+    }
+
+    /* ---------- 1. РАСПИСАНИЕ НА 2 НЕДЕЛИ ---------- */
+    function detectTodayKey(days) {
+      const shortNames = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+      const todayShort = shortNames[new Date().getDay()];
+      return days.find(d => d.toLowerCase().startsWith(todayShort)) || days[0];
+    }
+
+    function parseLessonParts(l) {
+      const parts = l.text.split(" · ").map(s => s.trim()).filter(Boolean);
+      let timeStr = l.time, room = "", subject = "", teacher = "";
+      if (parts.length >= 3 && /^\d{1,2}:\d{2}/.test(parts[0])) {
+        timeStr = parts[0]; room = parts[1]; subject = parts[2]; teacher = parts.slice(3).join(" · ");
+      } else if (parts.length >= 2) {
+        subject = parts[0]; teacher = parts.slice(1).join(" · ");
+      } else {
+        subject = l.text;
+      }
+      return { timeStr, room, subject, teacher };
+    }
+
+    /* Живой статус текущей или ближайшей пары сегодня */
+    function buildLiveWidget(lessons) {
+      if (!lessons || !lessons.length) return "";
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+
+      for (const l of lessons) {
+        const { timeStr, room, subject } = parseLessonParts(l);
+        const m = timeStr.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
+        if (!m) continue;
+        const start = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+        const end = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
+
+        if (nowMins >= start && nowMins < end) {
+          const left = end - nowMins;
+          const pct = Math.min(100, Math.max(5, Math.round(((nowMins - start) / (end - start)) * 100)));
+          return `
+            <div class="live-widget">
+              <div class="live-widget-top">
+                <span class="live-pill"><span class="live-dot"></span>Сейчас идёт · ${esc(l.number)} пара</span>
+                <span class="live-widget-timer">осталось ${left} мин</span>
+              </div>
+              <div class="live-widget-title">${esc(subject)}${room ? ` · ${esc(room)}` : ""}</div>
+              <div class="live-progress"><div class="live-progress-bar" style="width:${pct}%"></div></div>
+            </div>`;
+        }
+        if (nowMins < start) {
+          const diff = start - nowMins;
+          const waitText = diff >= 60 ? `через ${Math.floor(diff / 60)} ч ${diff % 60} мин` : `через ${diff} мин`;
+          return `
+            <div class="live-widget">
+              <div class="live-widget-top">
+                <span class="live-pill">Далее · ${esc(l.number)} пара в ${m[1]}:${m[2]}</span>
+                <span class="live-widget-timer">${waitText}</span>
+              </div>
+              <div class="live-widget-title">${esc(subject)}${room ? ` · ${esc(room)}` : ""}</div>
+            </div>`;
+        }
+      }
+      return "";
+    }
+
+    function switchWeek(week) {
+      if (selectedWeek === week) return;
+      haptic("light");
+      selectedWeek = week;
+      selectedDay = null;
+      loadTimetable();
+    }
+
+    async function loadTimetable(dayToSelect = null) {
+      const box = document.getElementById("tab-timetable");
+      if (!timetableCache) {
+        box.innerHTML = skeletons(4);
+        try { timetableCache = await api("/api/timetable"); }
+        catch (e) { if (e.message !== "Unauthorized") box.innerHTML = `<div class="alert-err">${esc(e.message)}</div>`; return; }
+      }
+
+      const hasNext = Object.keys(timetableCache.next || {}).length > 0;
+      const weekSwitcher = hasNext ? `
+        <div class="seg">
+          <button class="${selectedWeek === 'current' ? 'active' : ''}" onclick="switchWeek('current')">Текущая неделя</button>
+          <button class="${selectedWeek === 'next' ? 'active' : ''}" onclick="switchWeek('next')">Следующая неделя</button>
+        </div>` : "";
+
+      const daysObj = timetableCache[selectedWeek] || {};
+      const dayKeys = Object.keys(daysObj);
+      if (!dayKeys.length) {
+        box.innerHTML = `${weekSwitcher}<div class="card" style="color:var(--hint); text-align:center;">Расписание на эту неделю не опубликовано.</div>`;
+        return;
+      }
+      const todayKey = detectTodayKey(dayKeys);
+      if (dayToSelect) { haptic("light"); selectedDay = dayToSelect; }
+      else if (!selectedDay || !daysObj[selectedDay]) {
+        selectedDay = selectedWeek === "current" ? todayKey : dayKeys[0];
+      }
+
+      const pills = dayKeys.map(d => {
+        const label = d.split(",")[0].trim();
+        return `<button class="chip ${d === selectedDay ? 'active' : ''}" onclick="loadTimetable('${esc(d)}')">${esc(label)}</button>`;
+      }).join("");
+
+      const lessons = daysObj[selectedDay] || [];
+      const liveBanner = (selectedWeek === "current" && selectedDay === todayKey) ? buildLiveWidget(lessons) : "";
+
+      const cards = lessons.length ? lessons.map(l => {
+        const { timeStr, room, subject, teacher } = parseLessonParts(l);
+        const startHour = (timeStr.split(/[–-]/)[0] || "").trim();
+        return `
+          <div class="card lesson-card">
+            <div class="lesson-time-col">
+              <div class="lesson-num">${esc(l.number)}</div>
+              <div class="lesson-hours">${esc(startHour)}</div>
+            </div>
+            <div class="lesson-body">
+              <div class="lesson-time-range">${esc(timeStr)}</div>
+              <div class="lesson-title">${esc(subject)}</div>
+              <div class="lesson-meta">
+                ${room ? `<span class="badge accent">${ICONS.pin}<span>${esc(room)}</span></span>` : ""}
+                ${teacher ? `<span class="badge">${ICONS.user}<span>${esc(teacher)}</span></span>` : ""}
+              </div>
+            </div>
+          </div>`;
+      }).join("") : '<div class="card" style="color:var(--hint); text-align:center;">В этот день занятий нет</div>';
+
+      box.innerHTML = `${weekSwitcher}<div class="strip">${pills}</div>${liveBanner}<div class="sec-title">${esc(selectedDay)}</div>${cards}`;
+    }
+
+    /* ---------- 2. УЧЕБНЫЙ ПЛАН ---------- */
+    function gradeBadgeClass(g) {
+      g = g.toLowerCase();
+      if (g.includes("отл") || g.includes("зачт") || g === "5") return "ok";
+      if (g.includes("хор") || g === "4") return "accent";
+      if (g.includes("удов") || g === "3") return "warn";
+      if (g.includes("неуд") || g.includes("незач") || g === "2") return "err";
+      return "";
+    }
+
+    async function loadPlan(selectedCourse = null) {
+      const box = document.getElementById("tab-plan");
+      if (!planCache) {
+        box.innerHTML = skeletons(4);
+        try { planCache = await api("/api/plan"); }
+        catch (e) { if (e.message !== "Unauthorized") box.innerHTML = `<div class="alert-err">${esc(e.message)}</div>`; return; }
+      }
+      const courses = Object.keys(planCache.courses || {});
+      if (!courses.length) { box.innerHTML = '<div class="card" style="color:var(--hint); text-align:center;">Учебный план не найден.</div>'; return; }
+      if (selectedCourse) haptic("light");
+      const active = String(selectedCourse || planCache.current_course || courses[0]);
+      const course = planCache.courses[active];
+
+      const pills = courses.map(c => `<button class="chip ${c === active ? 'active' : ''}" onclick="loadPlan('${c}')">${c} курс</button>`).join("");
+      let summary = "";
+      if (course.total != null && course.passed != null) {
+        const pct = course.total > 0 ? Math.min(100, Math.round((course.passed / course.total) * 100)) : 0;
+        summary = `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:600; font-size:14.5px;">Учебный год ${esc(course.year)}</span>
+              <span class="badge ok">Сдано ${course.passed} из ${course.total}</span>
+            </div>
+            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+          </div>`;
+      }
+
+      const sems = course.semesters.map(sem => `
+        <div class="sec-title">${esc(sem.title || "Дисциплины")}</div>
+        ${sem.subjects.map(s => {
+          const grades = s.grades.filter(Boolean);
+          const controls = s.controls.filter(Boolean);
+          const dates = s.dates.filter(Boolean);
+          const badgeText = grades.length ? grades.join(" / ") : (controls.join(", ") || "—");
+          return `
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+                <div style="font-weight:600; font-size:14.5px; word-break:break-word;">${esc(s.title)}</div>
+                <span class="badge ${grades.length ? gradeBadgeClass(grades[0]) : ''}">${esc(badgeText)}</span>
+              </div>
+              <div style="font-size:12.5px; color:var(--text-secondary); margin-top:4px;">
+                ${esc(s.code)}${controls.length && grades.length ? " · " + esc(controls.join(", ")) : ""}${dates.length ? " · " + esc(dates[dates.length - 1]) : ""}
+              </div>
+              <div class="hours-grid">
+                <div class="hours-cell"><span>Лек</span><strong>${esc(s.lecture_hours || "0")}</strong></div>
+                <div class="hours-cell"><span>Пр</span><strong>${esc(s.practice_hours || "0")}</strong></div>
+                <div class="hours-cell"><span>Лаб</span><strong>${esc(s.lab_hours || "0")}</strong></div>
+                <div class="hours-cell"><span>Всего</span><strong>${esc(s.total_hours || "0")} ч</strong></div>
+              </div>
+            </div>`;
+        }).join("")}
+      `).join("");
+
+      box.innerHTML = `<div class="strip">${pills}</div>${summary}${sems}`;
+    }
+
+    /* ---------- 3. ПОЧТА ---------- */
+    async function loadMessages() {
+      const box = document.getElementById("messages-list");
+      if (!messagesCache) {
+        box.innerHTML = skeletons(4);
+        try { messagesCache = await api("/api/messages"); }
+        catch (e) { if (e.message !== "Unauthorized") box.innerHTML = `<div class="alert-err">${esc(e.message)}</div>`; return; }
+      }
+      const list = messagesCache.messages || [];
+      if (!list.length) { box.innerHTML = '<div class="card" style="color:var(--hint); text-align:center;">Входящих сообщений нет.</div>'; return; }
+
+      box.innerHTML = list.map((m, idx) => {
+        const cleanSender = m.sender.replace(/^От:\s*/i, "").trim();
+        const letter = (cleanSender || "?").charAt(0).toUpperCase();
+        return `
+          <div class="card clickable" onclick="openMessage(${idx})">
+            <div class="msg-header">
+              <div class="avatar">${esc(letter)}</div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(cleanSender)}</div>
+                <div style="font-size:11.5px; color:var(--hint);">${esc(m.date)}</div>
+              </div>
+              ${ICONS.chevron}
+            </div>
+            <div style="font-size:14.5px; font-weight:500; word-break:break-word;">${esc(m.subject || "Без темы")}</div>
+          </div>`;
+      }).join("");
+    }
+
+    async function openMessage(idx) {
+      const m = (messagesCache?.messages || [])[idx];
+      if (!m) return;
+      haptic("light");
+      const cleanSender = m.sender.replace(/^От:\s*/i, "").trim();
+      openModal(m.subject || "Сообщение", `
+        <div style="font-size:13px; color:var(--text-secondary); margin-bottom:12px; word-break:break-word;">
+          <b>От:</b> ${esc(cleanSender)}<br><b>Дата:</b> ${esc(m.date)}
+        </div>
+        <div id="msg-full-text" style="font-size:14px; white-space:pre-wrap; word-break:break-word; line-height:1.5; padding:12px 14px; background:var(--fill); border-radius:14px;">
+          ${m.url ? "Загружаем текст письма..." : "Ссылка на текст письма не найдена."}
+        </div>
+        <div id="msg-reply-box" style="margin-top:14px;"></div>
+      `);
+      if (m.url) {
+        try {
+          const detail = await api(`/api/messages/read?url=${encodeURIComponent(m.url)}`);
+          const el = document.getElementById("msg-full-text");
+          if (el) el.textContent = detail.text;
+          if (detail.sender_id) {
+            document.getElementById("msg-reply-box").innerHTML = `
+              <button class="secondary-btn" style="width:100%;" onclick="openComposeModal('${esc(detail.sender_id)}', '${esc(cleanSender)}', 'Re: ${esc(m.subject || "")}', '${esc(detail.message_id || "")}')">
+                ${ICONS.reply}
+                <span>Ответить отправителю</span>
+              </button>`;
+          }
+        } catch (e) {
+          const el = document.getElementById("msg-full-text");
+          if (el) el.textContent = "Ошибка загрузки: " + e.message;
+        }
+      }
+    }
+
+    function openComposeModal(recipientId = "", recipientName = "", subj = "", replyTo = "") {
+      haptic("light");
+      selectedRecipientId = recipientId;
+      openModal("Новое сообщение", `
+        <div id="compose-status"></div>
+        <input type="hidden" id="msg-reply-to" value="${esc(replyTo)}" />
+        <label class="field-label">Кому (введите фамилию от 2 букв)</label>
+        <input id="msg-to-search" class="field" value="${esc(recipientName)}" placeholder="Например: Миллер" oninput="onUserSearchInput(this.value)" />
+        <div id="user-suggest-box" class="user-suggest hidden"></div>
+        <label class="field-label">Тема</label>
+        <input id="msg-subj" class="field" value="${esc(subj)}" placeholder="Тема сообщения" />
+        <label class="field-label">Текст сообщения</label>
+        <textarea id="msg-body" class="field" rows="4" placeholder="Введите текст..."></textarea>
+        <button id="msg-send-btn" class="primary-btn" onclick="sendMail()">
+          ${ICONS.send}
+          <span>Отправить</span>
+        </button>
+      `);
+    }
+
+    function onUserSearchInput(val) {
+      selectedRecipientId = "";
+      clearTimeout(searchTimer);
+      const box = document.getElementById("user-suggest-box");
+      if (val.trim().length < 2) { box.classList.add("hidden"); return; }
+
+      box.innerHTML = '<div class="user-suggest-item" style="color:var(--hint);">Поиск пользователя...</div>';
+      box.classList.remove("hidden");
+
+      searchTimer = setTimeout(async () => {
+        try {
+          const data = await api(`/api/users/search?q=${encodeURIComponent(val.trim())}`);
+          const users = data.users || [];
+          if (!users.length) {
+            box.innerHTML = '<div class="user-suggest-item" style="color:var(--hint);">Пользователи не найдены</div>';
+            return;
+          }
+          box.innerHTML = users.map(u =>
+            `<div class="user-suggest-item" onclick="pickUser('${esc(u.id)}', '${esc(u.name)}')">${esc(u.name)}</div>`
+          ).join("");
+        } catch (e) {
+          box.innerHTML = `<div class="user-suggest-item" style="color:var(--err-text);">Ошибка поиска: ${esc(e.message)}</div>`;
+        }
+      }, 350);
+    }
+
+    function pickUser(id, name) {
+      selectedRecipientId = id;
+      document.getElementById("msg-to-search").value = name;
+      document.getElementById("user-suggest-box").classList.add("hidden");
+    }
+
+    async function sendMail() {
+      const btn = document.getElementById("msg-send-btn");
+      const status = document.getElementById("compose-status");
+      if (!selectedRecipientId) {
+        status.innerHTML = '<div class="alert-err">Выберите получателя из выпадающего списка при поиске.</div>';
+        return;
+      }
+      btn.disabled = true; btn.innerHTML = '<span>Отправляем...</span>';
+      try {
+        await api("/api/messages/send", {
+          method: "POST",
+          body: JSON.stringify({
+            recipient_id: selectedRecipientId,
+            subject: document.getElementById("msg-subj").value,
+            body: document.getElementById("msg-body").value,
+            reply_to: document.getElementById("msg-reply-to").value
+          })
+        });
+        status.innerHTML = '<div class="alert-ok">Сообщение отправлено!</div>';
+        messagesCache = null;
+        setTimeout(() => { closeModal(); loadMessages(); }, 900);
+      } catch (e) {
+        status.innerHTML = `<div class="alert-err">${esc(e.message)}</div>`;
+      } finally {
+        btn.disabled = false; btn.innerHTML = `${ICONS.send}<span>Отправить</span>`;
+      }
+    }
+
+    /* ---------- 4. СПРАВКИ И ПРИКАЗЫ ---------- */
+    function switchDocsMode(mode) {
+      docsMode = mode;
+      document.getElementById("seg-certs").classList.toggle("active", mode === "certs");
+      document.getElementById("seg-orders").classList.toggle("active", mode === "orders");
+      document.getElementById("docs-certs-box").classList.toggle("hidden", mode !== "certs");
+      document.getElementById("docs-orders-box").classList.toggle("hidden", mode !== "orders");
+      if (mode === "certs") loadCerts();
+      else loadOrders();
+    }
+
+    async function loadCerts() {
+      const box = document.getElementById("docs-certs-box");
+      if (!certsCache) {
+        box.innerHTML = skeletons(4);
+        try { certsCache = await api("/api/certs"); }
+        catch (e) { if (e.message !== "Unauthorized") box.innerHTML = `<div class="alert-err">${esc(e.message)}</div>`; return; }
+      }
+      const items = certsCache.items || [];
+      const orderBtn = (certsCache.groups || []).length
+        ? `<div style="margin-bottom:14px;"><button class="primary-btn" onclick="openCertOrderModal()">${ICONS.plus}<span>Заказать новую справку</span></button></div>`
+        : "";
+
+      const cards = items.length ? items.map(it => {
+        const isReady = it.status.toLowerCase().includes("обработ") || it.status.toLowerCase().includes("готов");
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+              <div style="font-weight:600; font-size:14.5px; word-break:break-word;">${esc(it.title)}</div>
+              <span class="badge ${isReady ? 'ok' : 'warn'}">${esc(it.status || "В работе")}</span>
+            </div>
+            <div style="font-size:12px; color:var(--hint); margin-top:4px;">Заказана: ${esc(it.created_at)}</div>
+            ${it.info.length ? `<div style="font-size:12.5px; margin-top:6px; color:var(--text-secondary); word-break:break-word;">${it.info.map(esc).join(" · ")}</div>` : ""}
+            ${it.comment ? `<div class="comment-box">${ICONS.chat}<span>${esc(it.comment)}</span></div>` : ""}
+            <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+              ${it.download_id ? `<button class="secondary-btn" onclick="downloadCert('${esc(it.download_id)}', '${esc(it.filename)}')">${ICONS.download}<span>Скачать архив</span></button>` : ""}
+              ${it.cancel_id ? `<button class="secondary-btn" style="color:var(--err-text);" onclick="cancelCert('${esc(it.cancel_id)}')">Отменить</button>` : ""}
+            </div>
+          </div>`;
+      }).join("") : '<div class="card" style="color:var(--hint); text-align:center;">Заказанных справок пока нет.</div>';
+
+      box.innerHTML = `${orderBtn}<div class="sec-title">История заказов</div>${cards}`;
+    }
+
+    function openCertOrderModal() {
+      const groups = certsCache?.groups || [];
+      if (!groups.length) return;
+      haptic("light");
+      selectedCertGroupIdx = 0;
+      const groupBtns = groups.map((g, i) =>
+        `<button type="button" class="choice-item ${i === 0 ? 'active' : ''}" onclick="selectCertGroup(${i}, this)">${esc(g.title)} <span style="opacity:0.7;">(${esc(g.status)})</span></button>`
+      ).join("");
+
+      openModal("Заказ справки", `
+        <div id="cert-order-status"></div>
+        <label class="field-label">Группа обучения</label>
+        <div id="cert-group-list" class="choice-list">${groupBtns}</div>
+        <label class="field-label">Форма справки</label>
+        <div id="cert-form-list" class="choice-list"></div>
+        <div id="cert-dynamic-fields"></div>
+        <button id="cert-submit-btn" class="primary-btn" onclick="submitCertOrder()">Отправить заявку</button>
+      `);
+      renderCertFormsForGroup();
+    }
+
+    function selectCertGroup(idx, el) {
+      haptic("light");
+      selectedCertGroupIdx = idx;
+      document.querySelectorAll("#cert-group-list .choice-item").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+      renderCertFormsForGroup();
+    }
+
+    function renderCertFormsForGroup() {
+      const group = certsCache.groups[selectedCertGroupIdx];
+      const forms = certsCache.forms || {};
+      const allowed = (group.allowed_forms || []).filter(fid => forms[fid]);
+      selectedCertFormId = allowed[0] || "";
+
+      const box = document.getElementById("cert-form-list");
+      box.innerHTML = allowed.map((fid, i) =>
+        `<button type="button" class="choice-item ${i === 0 ? 'active' : ''}" onclick="selectCertForm('${esc(fid)}', this)">${esc(forms[fid].title)}</button>`
+      ).join("");
+      renderCertDynamicFields();
+    }
+
+    function selectCertForm(fid, el) {
+      haptic("light");
+      selectedCertFormId = fid;
+      document.querySelectorAll("#cert-form-list .choice-item").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+      renderCertDynamicFields();
+    }
+
+    function renderCertDynamicFields() {
+      const form = (certsCache.forms || {})[selectedCertFormId];
+      const box = document.getElementById("cert-dynamic-fields");
+      if (!form) { box.innerHTML = ""; return; }
+
+      let html = form.desc ? `<div style="font-size:12.5px; color:var(--text-secondary); margin-bottom:12px; padding:10px 12px; background:var(--fill); border-radius:12px; word-break:break-word;">${esc(form.desc)}</div>` : "";
+      html += (form.fields || []).map(f => {
+        if (f.tag === "select") {
+          const opts = f.options || [];
+          const firstVal = opts[0] ? opts[0].value : "2";
+          const items = opts.map((o, idx) =>
+            `<button type="button" class="choice-item ${idx === 0 ? 'active' : ''}" onclick="pickDynChoice(this, '${esc(o.value)}')">${esc(o.label)}</button>`
+          ).join("");
+          return `
+            <label class="field-label">${esc(f.label)}</label>
+            <div class="choice-list">
+              <input type="hidden" class="cert-dyn" data-name="${esc(f.name)}" value="${esc(firstVal)}" />
+              ${items}
+            </div>`;
+        }
+        return `<label class="field-label">${esc(f.label)}</label><input class="field cert-dyn" data-name="${esc(f.name)}" value="${esc(f.value)}" placeholder="${esc(f.placeholder)}" ${f.required ? "required" : ""} />`;
+      }).join("");
+      box.innerHTML = html;
+    }
+
+    function pickDynChoice(btn, val) {
+      haptic("light");
+      const wrap = btn.closest(".choice-list");
+      wrap.querySelectorAll(".choice-item").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      wrap.querySelector("input.cert-dyn").value = val;
+    }
+
+    async function submitCertOrder() {
+      const btn = document.getElementById("cert-submit-btn");
+      const status = document.getElementById("cert-order-status");
+      const group = certsCache.groups[selectedCertGroupIdx];
+
+      let certType = "2";
+      const params = {};
+      document.querySelectorAll(".cert-dyn").forEach(el => {
+        const name = el.dataset.name;
+        if (name === "cert_type") certType = el.value;
+        else params[name] = el.value;
+      });
+
+      btn.disabled = true; btn.textContent = "Отправляем заявку...";
+      try {
+        const res = await api("/api/certs/request", {
+          method: "POST",
+          body: JSON.stringify({
+            cert_form_id: selectedCertFormId,
+            student_id: group.student_id,
+            group_id: group.group_id,
+            cert_type: certType,
+            params
+          })
+        });
+        status.innerHTML = `<div class="alert-ok">${esc(res.message || "Справка заказана!")}</div>`;
+        certsCache = null;
+        setTimeout(() => { closeModal(); loadCerts(); }, 1000);
+      } catch (e) {
+        status.innerHTML = `<div class="alert-err">${esc(e.message)}</div>`;
+      } finally {
+        btn.disabled = false; btn.textContent = "Отправить заявку";
+      }
+    }
+
+    async function cancelCert(certId) {
+      haptic("medium");
+      try {
+        await api("/api/certs/cancel", { method: "POST", body: JSON.stringify({ cert_id: certId }) });
+        certsCache = null;
+        loadCerts();
+      } catch (e) { alert(e.message); }
+    }
+
+    async function downloadCert(certId, filename) {
+      haptic("light");
+      try {
+        const res = await fetch(`/api/certs/download/${encodeURIComponent(certId)}?filename=${encodeURIComponent(filename)}`, {
+          headers: { "Authorization": tg.initData || "" }
+        });
+        if (!res.ok) throw new Error("Не удалось скачать файл");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename; a.click();
+        URL.revokeObjectURL(url);
+      } catch (e) { alert(e.message); }
+    }
+
+    /* ---------- ПРИКАЗЫ ---------- */
+    async function loadOrders(groupToSelect = null) {
+      const box = document.getElementById("docs-orders-box");
+      if (!ordersCache) {
+        box.innerHTML = skeletons(4);
+        try { ordersCache = await api("/api/orders"); }
+        catch (e) { if (e.message !== "Unauthorized") box.innerHTML = `<div class="alert-err">${esc(e.message)}</div>`; return; }
+      }
+      const groups = ordersCache.groups || [];
+      if (!groups.length) { box.innerHTML = '<div class="card" style="color:var(--hint); text-align:center;">Приказы не найдены.</div>'; return; }
+
+      if (groupToSelect) { haptic("light"); selectedOrderGroup = groupToSelect; }
+      else if (!selectedOrderGroup || !groups.some(g => g.group === selectedOrderGroup)) selectedOrderGroup = groups[0].group;
+
+      const pills = groups.map(g =>
+        `<button class="chip ${g.group === selectedOrderGroup ? 'active' : ''}" onclick="loadOrders('${esc(g.group)}')">${esc(g.group)}</button>`
+      ).join("");
+
+      const current = groups.find(g => g.group === selectedOrderGroup) || groups[0];
+      const yearsHtml = (current.years || []).map(y => `
+        <div class="sec-title">${esc(y.year)} учебный год</div>
+        ${(y.orders || []).map(o => `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="badge accent">${esc(o.number)}</span>
+            </div>
+            <div style="font-weight:700; font-size:14px; margin-bottom:6px; word-break:break-word;">${esc(o.title)}</div>
+            ${o.text ? `<div style="font-size:13px; color:var(--text-secondary); white-space:pre-wrap; word-break:break-word; line-height:1.45;">${esc(o.text)}</div>` : ""}
+          </div>
+        `).join("")}
+      `).join("");
+
+      box.innerHTML = `<div class="strip">${pills}</div>${yearsHtml}`;
+    }
+
+    /* ---------- ИИ ---------- */
+    function sendQuick(text) { document.getElementById("ai-question").value = text; askAI(); }
+
+    async function askAI() {
+      const input = document.getElementById("ai-question");
+      const q = input.value.trim();
+      if (!q) return;
+      const btn = document.getElementById("ai-btn");
+      const history = document.getElementById("ai-history");
+      haptic("light");
+
+      history.insertAdjacentHTML("beforeend", `<div class="chat-bubble user">${esc(q)}</div>`);
+      input.value = ""; btn.disabled = true; btn.innerHTML = '<span>Анализирую расписание...</span>';
+      const typingId = "typing-" + Date.now();
+      history.insertAdjacentHTML("beforeend", `<div id="${typingId}" class="chat-bubble bot" style="color:var(--hint);">Думаю...</div>`);
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+
+      try {
+        const data = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }) });
+        document.getElementById(typingId).outerHTML = `<div class="chat-bubble bot">${esc(data.answer)}</div>`;
+      } catch (e) {
+        document.getElementById(typingId).outerHTML = `<div class="chat-bubble bot" style="color:var(--err-text);">Ошибка: ${esc(e.message)}</div>`;
+      } finally {
+        btn.disabled = false; btn.innerHTML = `${ICONS.send}<span>Отправить вопрос</span>`;
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
