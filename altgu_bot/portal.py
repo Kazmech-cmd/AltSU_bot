@@ -1,9 +1,8 @@
 """Работа с личным кабинетом: вход и получение HTML-страниц.
 
-Вход выполняется через Selenium (форма с JS). Дальше страницы по умолчанию берутся
-обычным HTTP-запросом с cookie — это в разы быстрее запуска браузера на каждый запрос.
-Если страница по HTTP пришла без нужной таблицы, клиент сам откатывается на браузер
-(режим FETCH_MODE=auto).
+Сначала пробуем быстрый прямой HTTP-вход через httpx (без запуска тяжёлого Chrome).
+Если портал требует JS или HTTP-вход не прошёл, клиент откатывается на облегчённый
+Selenium. Дальше страницы по умолчанию берутся обычным HTTP-запросом с cookie.
 """
 from __future__ import annotations
 
@@ -155,7 +154,6 @@ class PortalClient:
                     " ".join(td.get_text(" ", strip=True).split())
                     for td in row.find_all("td")
                 ]
-                # Убираем пустые ячейки и номер строки
                 parts = [c for c in cells if c and not c.isdigit()]
                 label = " · ".join(parts) if parts else f"ID {uid}"
 
@@ -196,7 +194,7 @@ class PortalClient:
             resp.raise_for_status()
             if looks_like_login_page(resp.text):
                 raise SessionExpired("Сессия истекла")
-    
+
     def __init__(self, base_url: str, fetch_mode: str = "auto", max_browsers: int = 2,
                  page_timeout: int = 20, http_timeout: int = 15) -> None:
         self._base = base_url.rstrip("/")
@@ -208,6 +206,13 @@ class PortalClient:
     # ---------- публичный API ----------
 
     async def login(self, login: str, password: str) -> Cookies:
+        try:
+            return await self._login_http(login, password)
+        except LoginFailed:
+            raise
+        except Exception as exc:
+            logger.info("HTTP-вход не сработал (%s), пробую через браузер", type(exc).__name__)
+
         async with self._slots:
             return await asyncio.to_thread(self._login_sync, login, password)
 
@@ -234,6 +239,52 @@ class PortalClient:
 
     # ---------- HTTP ----------
 
+    async def _login_http(self, login: str, password: str) -> Cookies:
+        jar = httpx.Cookies()
+        headers = {"User-Agent": USER_AGENT, "Referer": f"{self._base}/"}
+        async with httpx.AsyncClient(
+            base_url=self._base,
+            cookies=jar,
+            headers=headers,
+            timeout=self._http_timeout,
+            follow_redirects=True,
+        ) as client:
+            get_resp = await client.get("/")
+            get_resp.raise_for_status()
+            soup = BeautifulSoup(get_resp.text, "lxml")
+
+            form = soup.find("form")
+            payload: dict[str, str] = {}
+            action = "/"
+            if form:
+                if form.get("action"):
+                    action = form["action"]
+                for inp in form.find_all("input"):
+                    name = inp.get("name")
+                    if name and inp.get("type") not in ("submit", "button", "image", "reset"):
+                        payload[name] = inp.get("value", "")
+
+            payload[LOGIN_FIELD] = login
+            payload[PASSWORD_FIELD] = password
+
+            post_resp = await client.post(action, data=payload)
+            post_resp.raise_for_status()
+
+            if LOGOUT_ICON not in post_resp.text and 'data-action="logout"' not in post_resp.text:
+                if looks_like_login_page(post_resp.text):
+                    raise LoginFailed("Неверный логин или пароль")
+                raise PortalUnavailable("Не удалось подтвердить вход по HTTP")
+
+            return [
+                {
+                    "name": c.name,
+                    "value": c.value,
+                    "domain": c.domain or "lk.asu.ru",
+                    "path": c.path or "/",
+                }
+                for c in client.cookies.jar
+            ]
+
     async def _fetch_http(self, page: Page, cookies: Cookies) -> str:
         jar = httpx.Cookies()
         for c in cookies:
@@ -251,9 +302,19 @@ class PortalClient:
     @staticmethod
     def _new_driver() -> webdriver.Chrome:
         options = Options()
-        for arg in ("--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"):
+        for arg in (
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            "--disable-dev-shm-usage",
+            "--blink-settings=imagesEnabled=false",
+            "--disable-extensions",
+        ):
             options.add_argument(arg)
-        return webdriver.Chrome(options=options)  # драйвер подберёт Selenium Manager
+        options.page_load_strategy = "eager"
+        driver = webdriver.Chrome(options=options)
+        driver.set_page_load_timeout(20)
+        return driver
 
     def _login_sync(self, login: str, password: str) -> Cookies:
         driver = None
@@ -305,5 +366,3 @@ class PortalClient:
         finally:
             if driver is not None:
                 driver.quit()
-
-
