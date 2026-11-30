@@ -1,7 +1,6 @@
 """Превращение данных в текст для Telegram (parse_mode=HTML).
 
-Любой текст из личного кабинета экранируется: в нём могут быть символы < > &,
-которые ломают разметку (в старой версии на этом падал Markdown).
+Любой текст из личного кабинета экранируется от символов < > &.
 """
 from __future__ import annotations
 
@@ -10,7 +9,6 @@ from collections.abc import Iterable
 
 from .parsers import CoursePlan, Message, Subject, Timetable
 
-# Лимит Telegram — 4096 символов; берём с запасом, т.к. экранирование удлиняет текст.
 SAFE_LIMIT = 3500
 
 
@@ -18,7 +16,7 @@ def pack(parts: Iterable[str], limit: int = SAFE_LIMIT, sep: str = "\n", prefix:
     """Склеивает части в сообщения не длиннее `limit`; `prefix` повторяется в каждом."""
     room = limit - len(prefix)
     pieces: list[str] = []
-    for part in parts:  # слишком длинную часть режем жёстко
+    for part in parts:
         pieces.extend(part[i : i + room] for i in range(0, max(len(part), 1), room))
 
     chunks: list[str] = []
@@ -45,7 +43,6 @@ def _esc(text: str) -> str:
 
 
 SHORT_CONTROLS = {"Курсовой проект": "КП", "Курсовая работа": "КР", "Зачет с оценкой": "Зач/оц"}
-# ширины колонок таблицы (моноширинный шрифт): предмет, лек, пр, лаб, контроль, оценка, дата
 W_TITLE, W_HOURS, W_CONTROL, W_GRADE, W_DATE = 22, 3, 11, 7, 10
 TABLE_HEADER = (
     f"{'Предмет':<{W_TITLE}} {'Лек':>{W_HOURS}} {'Пр':>{W_HOURS}} {'Лаб':>{W_HOURS}} "
@@ -57,7 +54,7 @@ TABLE_RULE = "-" * len(TABLE_HEADER)
 def _subject_line(s: Subject) -> str:
     controls = "+".join(SHORT_CONTROLS.get(c, c) for c in s.controls if c)
     grades = "/".join(g for g in s.grades if g)
-    date_ = next((d for d in reversed(s.dates) if d), "")  # при нескольких контролях — последняя дата
+    date_ = next((d for d in reversed(s.dates) if d), "")
     return (
         f"{_cut(s.title, W_TITLE):<{W_TITLE}} {s.lecture_hours:>{W_HOURS}} {s.practice_hours:>{W_HOURS}} "
         f"{s.lab_hours:>{W_HOURS}} {_cut(controls, W_CONTROL):<{W_CONTROL}} "

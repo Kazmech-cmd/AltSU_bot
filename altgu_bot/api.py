@@ -231,7 +231,6 @@ def create_api(app_state: App) -> FastAPI:
             "courses": {str(num): asdict(course) for num, course in sorted(plan.courses.items())},
         }
 
-    # ---------- ПОЧТА ----------
     @api.get("/api/messages")
     async def api_messages(auth=Depends(require_cookies)):
         user_id, cookies = auth
@@ -295,7 +294,6 @@ def create_api(app_state: App) -> FastAPI:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         return {"status": "ok"}
 
-    # ---------- СПРАВКИ И ПРИКАЗЫ ----------
     @api.get("/api/certs")
     async def api_certs(auth=Depends(require_cookies)):
         user_id, cookies = auth
@@ -393,7 +391,6 @@ def create_api(app_state: App) -> FastAPI:
             raise HTTPException(status_code=503, detail="Не удалось загрузить приказы") from exc
         return parse_orders(html)
 
-    # ---------- ИИ ----------
     @api.post("/api/ask")
     async def api_ask(body: AskBody, auth=Depends(require_cookies)):
         user_id, cookies = auth

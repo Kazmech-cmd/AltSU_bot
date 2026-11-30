@@ -13,7 +13,7 @@
 Ложное срабатывание (например, тестовый пароль) можно погасить комментарием «# secrets-ok» в этой строке.
 
 Свои «запретные слова» (ФИО, телефон, e-mail...) положите по одному в строке в файл
-scripts/deny_words.local.txt — он в .gitignore и никуда не уходит. Образец: deny_words.example.txt.
+scripts/deny_words.local.txt — он в .gitignore и никуда не уходит.
 """
 from __future__ import annotations
 
@@ -27,10 +27,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DENY_FILE = ROOT / "scripts" / "deny_words.local.txt"
-IGNORE_MARKER = "secrets-ok"  # допишите в комментарий к строке, если это заведомо не секрет
-MAX_FILE_SIZE = 1_000_000  # байт; крупнее — почти наверняка не исходный код
+IGNORE_MARKER = "secrets-ok"
+MAX_FILE_SIZE = 1_000_000
 
-# (название, регулярка). Регулярки намеренно простые и с запасом: лучше лишнее предупреждение, чем утечка.
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("токен Telegram-бота", re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{30,}\b")),
     ("ключ OpenAI", re.compile(r"\bsk-[A-Za-z0-9_-]{20,}")),
@@ -49,21 +48,19 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ),
 ]
 
-# Файлы, которым в публичном репозитории делать нечего (маски по пути с «/»).
 FORBIDDEN_PATHS = [
     ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.kdbx",
     "venv/*", ".venv/*", "*.log", "*.zip", "*.7z", "*.rar", "*.sqlite", "*.sqlite3", "*.db",
     "scripts/deny_words.local.txt", "*.local.txt",
 ]
 ALLOWED_PATHS = [".env.example"]
-# Сохранённые страницы личного кабинета легко содержат ФИО и номера: HTML разрешён только в tests/fixtures.
 HTML_ALLOWED_DIRS = ("tests/fixtures/",)
 
 
 @dataclass(frozen=True)
 class Finding:
     path: str
-    line: int  # 0 — проблема в самом имени файла
+    line: int
     kind: str
     preview: str = ""
 
@@ -107,7 +104,7 @@ def scan_text(path: str, text: str, deny_words: list[str] | None = None) -> list
     findings: list[Finding] = []
     deny = [w.lower() for w in (deny_words or [])]
     for number, line in enumerate(text.splitlines(), start=1):
-        if IGNORE_MARKER in line:  # осознанное исключение для ложного срабатывания
+        if IGNORE_MARKER in line:
             continue
         for kind, pattern in SECRET_PATTERNS:
             match = pattern.search(line)
@@ -158,7 +155,7 @@ def check(files: list[tuple[str, bytes]], deny_words: list[str]) -> list[Finding
             findings.append(Finding(path, 0, reason))
             continue
         if len(data) > MAX_FILE_SIZE or b"\0" in data:
-            continue  # крупные и двоичные файлы пропускаем
+            continue
         findings.extend(scan_text(path, data.decode("utf-8", errors="ignore"), deny_words))
     return findings
 
@@ -178,7 +175,6 @@ def install_hook(root: Path = ROOT) -> Path:
         raise SystemExit("Это не git-репозиторий. Сначала выполните: git init")
     hooks.mkdir(exist_ok=True)
     hook = hooks / "pre-commit"
-    # абсолютный путь к тому Python, которым запущен скрипт, — так хук не зависит от PATH
     hook.write_text(HOOK_TEMPLATE.format(python=sys.executable.replace("\\", "/")), encoding="utf-8", newline="\n")
     hook.chmod(0o755)
     return hook
@@ -218,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print("Проверено: секретов и запрещённых файлов не найдено.")
     if not load_deny_words():
-        print("Совет: добавьте свои ФИО/телефон/почту в scripts/deny_words.local.txt (образец: deny_words.example.txt).")
+        print("Совет: добавьте свои ФИО/телефон/почту в scripts/deny_words.local.txt.")
     return 0
 
 

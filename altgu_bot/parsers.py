@@ -15,33 +15,33 @@ from bs4 import BeautifulSoup, Tag
 @dataclass(frozen=True)
 class Subject:
     number: str
-    code: str  # индекс дисциплины, например «Б1.О.01»
+    code: str
     title: str
     lecture_hours: str
     practice_hours: str
     lab_hours: str
     self_hours: str
     total_hours: str
-    controls: tuple[str, ...] = ()  # виды контроля: у одной дисциплины их может быть несколько
+    controls: tuple[str, ...] = ()
     grades: tuple[str, ...] = ()
     dates: tuple[str, ...] = ()
     teachers: tuple[str, ...] = ()
-    group: str = ""  # «Факультативные дисциплины», «Профильный модуль …» и т.п.
+    group: str = ""
 
 
 @dataclass(frozen=True)
 class Semester:
-    title: str  # «Семестр 3» или «Переаттестованные дисциплины»
+    title: str
     subjects: tuple[Subject, ...]
 
 
 @dataclass(frozen=True)
 class CoursePlan:
     course: int
-    year: str  # учебный год, например «2026-2027»
+    year: str
     semesters: tuple[Semester, ...]
-    total: int | None = None  # «Всего дисциплин с промежуточной аттестацией»
-    passed: int | None = None  # «Сдано»
+    total: int | None = None
+    passed: int | None = None
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,7 @@ class StudyPlan:
     """Учебный план целиком: на странице кабинета лежат сразу все курсы."""
 
     courses: dict[int, CoursePlan]
-    selected_course: int | None = None  # курс, который кабинет показывает сам
+    selected_course: int | None = None
 
     def current_course(self, today: date) -> int | None:
         """Текущий курс: выбранный на странице, иначе тот, чей учебный год сейчас идёт."""
@@ -74,10 +74,9 @@ class Message:
 class Lesson:
     number: str
     time: str
-    text: str  # пустая строка — занятия нет
+    text: str
 
 
-# день недели -> занятия по порядку
 Timetable = dict[str, list[Lesson]]
 
 
@@ -159,7 +158,7 @@ def _parse_course(number: int, block: Tag, table: Tag) -> CoursePlan:
         if heading.startswith(("Семестр", "Переаттестованные")):
             semesters.append((heading, []))
             group = ""
-        else:  # «Факультативные дисциплины», «Практикум …», «Профильный модуль …»
+        else:
             group = heading
 
     return CoursePlan(
@@ -279,7 +278,6 @@ def parse_certs(html: str) -> dict:
     """Разбирает страницу /student/cert/: доступные формы заказа и список заказанных справок."""
     soup = _soup(html)
 
-    # 1. Группы студента
     groups = []
     for dd in soup.select('[data-stage="2"] dd[data-group-id]'):
         gid = dd.get("data-group-id", "")
@@ -300,7 +298,6 @@ def parse_certs(html: str) -> dict:
             "allowed_forms": allowed_forms,
         })
 
-    # 2. Формы справок и их поля
     forms = {}
     for block in soup.select('[data-selection="form"][data-form-id]'):
         fid = block.get("data-form-id", "")
@@ -335,7 +332,6 @@ def parse_certs(html: str) -> dict:
             "fields": fields,
         }
 
-    # 3. Заказанные справки
     items = []
     for row in soup.select("table.cert-list-table tr"):
         cells = row.find_all("td")

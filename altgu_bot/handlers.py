@@ -59,7 +59,7 @@ class App:
     sessions: SessionStore
     throttle: LoginThrottle
     assistant: Assistant
-    plans: TTLStore[StudyPlan]  # разобранный учебный план, чтобы кнопки курсов не грузили кабинет заново
+    plans: TTLStore[StudyPlan]
 
 
 class LoginStates(StatesGroup):
@@ -89,8 +89,6 @@ async def _safe_delete(message: Message) -> None:
         logger.debug("Не удалось удалить сообщение", exc_info=True)
 
 
-# ---------- старт и справка ----------
-
 async def cmd_start(message: Message, state: FSMContext, app: App) -> None:
     await state.clear()
     logged_in = message.from_user is not None and app.sessions.get(message.from_user.id) is not None
@@ -103,8 +101,6 @@ async def cmd_start(message: Message, state: FSMContext, app: App) -> None:
 async def cmd_help(message: Message) -> None:
     await message.answer(HELP_TEXT)
 
-
-# ---------- вход / выход ----------
 
 async def ask_login(message: Message, state: FSMContext, app: App) -> None:
     if message.from_user is None:
@@ -168,8 +164,6 @@ async def cmd_logout(message: Message, state: FSMContext, app: App) -> None:
         app.plans.drop(message.from_user.id)
     await message.answer("Вы вышли из аккаунта.", reply_markup=start_keyboard())
 
-
-# ---------- данные из кабинета ----------
 
 async def _load(message: Message, app: App, page: Page, loading_text: str) -> str | None:
     """Скачивает страницу или объясняет пользователю, почему не вышло."""
@@ -278,8 +272,6 @@ async def show_timetable(message: Message, app: App) -> None:
         await message.answer(chunk)
 
 
-# ---------- ИИ-помощник ----------
-
 async def _answer_question(message: Message, app: App, question: str) -> None:
     if not app.assistant.enabled:
         await message.answer("ИИ-помощник выключен: в настройках не задан OPENAI_API_KEY.")
@@ -321,8 +313,6 @@ async def cmd_ask(message: Message, app: App, command: CommandObject) -> None:
 async def prefixed_question(message: Message, app: App) -> None:
     await _answer_question(message, app, (message.text or "")[4:].strip())
 
-
-# ---------- всё остальное ----------
 
 async def fallback(message: Message) -> None:
     await message.answer("Не понял. Список команд: /help")

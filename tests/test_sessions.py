@@ -9,8 +9,6 @@ class FakeClock:
         return self.now
 
 
-# ---------- SessionStore ----------
-
 def test_session_is_returned_before_ttl():
     clock = FakeClock()
     store = SessionStore(ttl=60, clock=clock)
@@ -38,10 +36,8 @@ def test_drop_removes_session():
     store.set(1, [])
     store.drop(1)
     assert store.get(1) is None
-    store.drop(1)  # повторный drop не падает
+    store.drop(1)
 
-
-# ---------- LoginThrottle ----------
 
 def test_throttle_blocks_after_max_failures():
     throttle = LoginThrottle(max_attempts=3, window=600, clock=FakeClock())

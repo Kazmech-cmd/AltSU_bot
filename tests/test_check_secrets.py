@@ -22,8 +22,6 @@ def kinds(findings):
     return {f.kind for f in findings}
 
 
-# ---------- поиск секретов в тексте ----------
-
 @pytest.mark.parametrize("secret, expected", [
     (TG_TOKEN, "токен Telegram-бота"),
     (OPENAI_KEY, "ключ OpenAI"),
@@ -73,8 +71,6 @@ def test_full_secret_is_never_printed():
         assert len(finding.preview) <= 5
 
 
-# ---------- запретные слова ----------
-
 def test_deny_words_are_case_insensitive():
     found = cs.scan_text("a.txt", "Автор: ИВАНОВ иван", deny_words=["иванов иван"])
     assert len(found) == 1 and "запретное слово" in found[0].kind
@@ -94,8 +90,6 @@ def test_load_deny_words_skips_comments_and_blanks(tmp_path):
 def test_load_deny_words_missing_file(tmp_path):
     assert cs.load_deny_words(tmp_path / "нет.txt") == []
 
-
-# ---------- запрещённые файлы ----------
 
 @pytest.mark.parametrize("path", [
     ".env", "config/.env", ".env.local", "key.pem", "venv/Scripts/python.exe", "backup.zip",
@@ -127,12 +121,9 @@ def test_binary_files_are_skipped():
     assert cs.check([("logo.png", b"\x89PNG\0" + TG_TOKEN.encode())], []) == []
 
 
-# ---------- сам проект чистый ----------
-
 def _project_files():
     """Файлы проекта, которые попадут в репозиторий."""
     if HAS_GIT and (PROJECT / ".git").exists():
-        # git сам учитывает .gitignore: ваш личный .env сюда не попадёт
         return cs.collect(staged=False, root=PROJECT)
     skip = {".git", "venv", ".venv", "__pycache__", ".pytest_cache", "v"}
     files = []
@@ -146,15 +137,13 @@ def _project_files():
 def test_project_itself_is_clean():
     files = _project_files()
     assert files
-    local_only = (".local.txt",)  # ваши локальные файлы: в .gitignore, в репозиторий не попадут
+    local_only = (".local.txt",)
     problems = [
         f for f in cs.check(files, [])
         if f.path != ".env" and not f.path.endswith(local_only)
     ]
     assert problems == [], [str(p) for p in problems]
 
-
-# ---------- настоящий git ----------
 
 pytestmark_git = pytest.mark.skipif(not HAS_GIT, reason="git не установлен")
 
@@ -188,7 +177,7 @@ def test_unignored_env_is_detected(repo):
     assert cs.env_is_ignored(repo) is False
     names = [n for n, _ in cs.collect(staged=False, root=repo)]
     assert ".env" in names
-    assert cs.check(cs.collect(staged=False, root=repo), [])  # есть находки
+    assert cs.check(cs.collect(staged=False, root=repo), [])
 
 
 @pytestmark_git
@@ -215,7 +204,7 @@ def test_hook_blocks_commit_with_secret_and_allows_clean_commit(repo):
     _git(repo, "add", "leak.py")
     blocked = _git(repo, "commit", "-m", "утечка", check=False)
     assert blocked.returncode != 0
-    assert TG_TOKEN not in blocked.stdout + blocked.stderr  # секрет не напечатан
+    assert TG_TOKEN not in blocked.stdout + blocked.stderr
 
     _git(repo, "reset", "-q")
     (repo / "leak.py").unlink()

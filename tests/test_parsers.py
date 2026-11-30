@@ -5,8 +5,6 @@ import pytest
 from altgu_bot.parsers import parse_messages, parse_study_plan, parse_timetable
 
 
-# ---------- учебный план ----------
-
 @pytest.fixture
 def plan(load):
     return parse_study_plan(load("plan.html"))
@@ -119,8 +117,6 @@ def test_plan_empty_string_is_none():
     assert parse_study_plan("") is None
 
 
-# --- какой курс считать текущим ---
-
 def test_current_course_prefers_the_one_selected_on_the_page(plan):
     assert plan.current_course(date(2025, 10, 1)) == 2
 
@@ -141,8 +137,6 @@ def test_current_course_after_graduation_is_the_last_one(load):
     unselected = load("plan.html").replace("toolbar-tab selected", "toolbar-tab")
     assert parse_study_plan(unselected).current_course(date(2031, 1, 1)) == 3
 
-
-# ---------- сообщения ----------
 
 def test_messages_parse_and_skip_footer_row(load):
     messages = parse_messages(load("messages.html"))
@@ -171,8 +165,6 @@ def test_messages_work_without_tbody():
             "<td>Я</td><td>Они</td><td>03.10.2026</td></tr></table>")
     assert len(parse_messages(html)) == 1
 
-
-# ---------- расписание ----------
 
 def test_timetable_days(load):
     assert list(parse_timetable(load("timetable.html"))) == ["Понедельник", "Вторник", "Среда"]

@@ -59,7 +59,7 @@ class Settings:
     ai_model: str = DEFAULT_OPENAI_MODEL
     ai_base_url: str | None = None
     timezone: str = "Asia/Barnaul"
-    session_ttl: int = 2592000  # 30 дней постоянного хранения сессии
+    session_ttl: int = 2592000
     max_login_attempts: int = 3
     login_window: int = 600
     max_browsers: int = 1
@@ -75,7 +75,7 @@ class Settings:
 
         token = env.get("BOT_TOKEN", "").strip()
         if not token:
-            raise ConfigError("Не задан BOT_TOKEN. Скопируйте .env.example в .env и заполните его.")
+            raise ConfigError("Не задан BOT_TOKEN. Укажите его в .env или переменных окружения.")
 
         mode = env.get("FETCH_MODE", "auto").strip().lower() or "auto"
         if mode not in FETCH_MODES:

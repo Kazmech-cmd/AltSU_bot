@@ -4,8 +4,6 @@ from altgu_bot.config import ConfigError, Settings
 from altgu_bot.portal import has_marker, looks_like_login_page
 
 
-# ---------- настройки ----------
-
 def test_settings_defaults():
     s = Settings.from_env({"BOT_TOKEN": "123:abc"})
     assert s.bot_token == "123:abc"
@@ -47,8 +45,6 @@ def test_settings_reads_overrides_and_strips_trailing_slash():
     assert s.fetch_mode == "http" and s.ai_api_key == "k" and s.session_ttl == 120
 
 
-# ---------- определение страниц ----------
-
 def test_login_page_detected(load):
     assert looks_like_login_page(load("login.html"))
 
@@ -68,8 +64,6 @@ def test_settings_base_url_default_is_none_and_can_be_set():
     s = Settings.from_env({"BOT_TOKEN": "t", "OPENAI_API_KEY": "ollama", "OPENAI_BASE_URL": " http://localhost:11434/v1 "})
     assert s.ai_base_url == "http://localhost:11434/v1"
 
-
-# ---------- выбор ИИ-провайдера ----------
 
 from altgu_bot.config import DEFAULT_OPENAI_MODEL, GEMINI_BASE_URL, GEMINI_DEFAULT_MODEL  # noqa: E402
 

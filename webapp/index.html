@@ -8,7 +8,6 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      /* Светлая тема Apple Campus (iOS Grouped) */
       --bg: #F2F2F7;
       --card: #FFFFFF;
       --card-elevated: #FFFFFF;
@@ -35,7 +34,6 @@
     }
 
     html.dark {
-      /* Тёмная тема Apple Campus (OLED) */
       --bg: #000000;
       --card: #1C1C1E;
       --card-elevated: #2C2C2E;
@@ -91,7 +89,6 @@
     }
     .fade-in { animation: fadeIn 0.22s cubic-bezier(0.25, 1, 0.5, 1); }
 
-    /* Иконки */
     .ico {
       width: 16px;
       height: 16px;
@@ -105,7 +102,6 @@
     .ico-sm { width: 13px; height: 13px; }
     .ico-lg { width: 26px; height: 26px; }
 
-    /* Верхняя шапка в стиле iOS Large Title */
     .topbar {
       display: flex;
       justify-content: space-between;
@@ -146,7 +142,6 @@
     .icon-btn:active { transform: scale(0.95); background: var(--fill); }
     .icon-btn.danger { color: var(--err-text); }
 
-    /* Карточки Bento */
     .card {
       width: 100%;
       max-width: 100%;
@@ -162,7 +157,6 @@
     .card.clickable { cursor: pointer; }
     .card.clickable:active { transform: scale(0.985); }
 
-    /* Бейджи */
     .badge {
       display: inline-flex;
       align-items: center;
@@ -182,7 +176,6 @@
     .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
     .badge.err { background: var(--err-bg); color: var(--err-text); }
 
-    /* Горизонтальный скролл пилюль (дни / курсы / группы) */
     .strip {
       display: flex;
       gap: 8px;
@@ -213,7 +206,6 @@
       border-color: var(--accent);
     }
 
-    /* Кастомный список выбора (справки) */
     .choice-list {
       display: flex;
       flex-direction: column;
@@ -244,7 +236,6 @@
       font-weight: 600;
     }
 
-    /* Живой виджет текущей / следующей пары */
     .live-widget {
       background: var(--card);
       border: 1px solid var(--separator);
@@ -305,7 +296,6 @@
       transition: width 0.4s ease;
     }
 
-    /* Карточки расписания */
     .lesson-card {
       display: flex;
       gap: 13px;
@@ -367,7 +357,6 @@
       gap: 6px;
     }
 
-    /* Прогресс сессии */
     .progress-wrap {
       margin-top: 10px;
       background: var(--fill);
@@ -404,7 +393,6 @@
       color: var(--text);
     }
 
-    /* Почта */
     .msg-header {
       display: flex;
       gap: 11px;
@@ -425,7 +413,6 @@
       flex-shrink: 0;
     }
 
-    /* Комментарий методиста в справках */
     .comment-box {
       display: flex;
       align-items: flex-start;
@@ -438,7 +425,6 @@
       word-break: break-word;
     }
 
-    /* Модальная шторка iOS Sheet */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -526,7 +512,6 @@
     }
     .secondary-btn:active { transform: scale(0.96); }
 
-    /* Нативный iOS Segmented Control */
     .seg {
       display: flex;
       background: var(--fill);
@@ -557,7 +542,6 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
     }
 
-    /* Поиск получателя */
     .user-suggest {
       background: var(--card);
       border: 1px solid var(--separator);
@@ -576,7 +560,6 @@
     .user-suggest-item:last-child { border-bottom: none; }
     .user-suggest-item:active { background: var(--fill); }
 
-    /* Чат ИИ (стиль iMessage) */
     .chat-bubble {
       padding: 11px 14px;
       border-radius: 18px;
@@ -623,7 +606,6 @@
     }
     .quick-prompt:active { transform: scale(0.95); }
 
-    /* Нижний нативный iOS Tab Bar */
     .tabbar {
       position: fixed;
       bottom: 0;
@@ -713,7 +695,6 @@
     <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
   </div>
 
-  <!-- Экран входа -->
   <div id="login-view" style="max-width: 400px; margin: 28px auto 0;" class="hidden fade-in">
     <div style="width:56px;height:56px;border-radius:16px;background:var(--accent);color:var(--accent-text);display:flex;align-items:center;justify-content:center;margin-bottom:16px;box-shadow:0 6px 18px rgba(0, 122, 255, 0.25);">
       <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
@@ -732,7 +713,6 @@
     </div>
   </div>
 
-  <!-- Основной интерфейс -->
   <div id="main-view" class="hidden">
     <div class="topbar">
       <div>
@@ -753,7 +733,6 @@
     <div id="tab-timetable" class="fade-in"></div>
     <div id="tab-plan" class="hidden fade-in"></div>
 
-    <!-- Почта -->
     <div id="tab-messages" class="hidden fade-in">
       <div style="margin-bottom: 14px;">
         <button class="primary-btn" onclick="openComposeModal()">
@@ -764,7 +743,6 @@
       <div id="messages-list"></div>
     </div>
 
-    <!-- Документы -->
     <div id="tab-docs" class="hidden fade-in">
       <div class="seg">
         <button id="seg-certs" class="active" onclick="switchDocsMode('certs')">
@@ -780,7 +758,6 @@
       <div id="docs-orders-box" class="hidden"></div>
     </div>
 
-    <!-- ИИ -->
     <div id="tab-ai" class="hidden fade-in">
       <div id="ai-history">
         <div class="chat-bubble bot">
@@ -834,7 +811,6 @@
     </nav>
   </div>
 
-  <!-- Модальное окно -->
   <div id="modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
     <div class="modal-sheet fade-in">
       <div style="width:36px;height:4px;border-radius:99px;background:var(--fill-strong);margin:0 auto 14px;"></div>
@@ -853,7 +829,6 @@
     tg.ready();
     tg.expand();
 
-    /* Синхронизация светлой / тёмной темы с клиентом Telegram */
     function syncColorScheme() {
       const isDark = tg.colorScheme === "dark" ||
         (!tg.colorScheme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -866,7 +841,6 @@
     syncColorScheme();
     try { tg.onEvent("themeChanged", syncColorScheme); } catch (_) {}
 
-    /* Набор контурных SVG-иконок */
     const ICONS = {
       pin: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
       user: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
@@ -991,7 +965,6 @@
       if (tab === "docs") switchDocsMode(docsMode);
     }
 
-    /* ---------- 1. РАСПИСАНИЕ НА 2 НЕДЕЛИ ---------- */
     function detectTodayKey(days) {
       const shortNames = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
       const todayShort = shortNames[new Date().getDay()];
@@ -1011,7 +984,6 @@
       return { timeStr, room, subject, teacher };
     }
 
-    /* Живой статус текущей или ближайшей пары сегодня */
     function buildLiveWidget(lessons) {
       if (!lessons || !lessons.length) return "";
       const now = new Date();
@@ -1119,7 +1091,6 @@
       box.innerHTML = `${weekSwitcher}<div class="strip">${pills}</div>${liveBanner}<div class="sec-title">${esc(selectedDay)}</div>${cards}`;
     }
 
-    /* ---------- 2. УЧЕБНЫЙ ПЛАН ---------- */
     function gradeBadgeClass(g) {
       g = g.toLowerCase();
       if (g.includes("отл") || g.includes("зачт") || g === "5") return "ok";
@@ -1185,7 +1156,6 @@
       box.innerHTML = `<div class="strip">${pills}</div>${summary}${sems}`;
     }
 
-    /* ---------- 3. ПОЧТА ---------- */
     async function loadMessages() {
       const box = document.getElementById("messages-list");
       if (!messagesCache) {
@@ -1327,7 +1297,6 @@
       }
     }
 
-    /* ---------- 4. СПРАВКИ И ПРИКАЗЫ ---------- */
     function switchDocsMode(mode) {
       docsMode = mode;
       document.getElementById("seg-certs").classList.toggle("active", mode === "certs");
@@ -1513,7 +1482,6 @@
       } catch (e) { alert(e.message); }
     }
 
-    /* ---------- ПРИКАЗЫ ---------- */
     async function loadOrders(groupToSelect = null) {
       const box = document.getElementById("docs-orders-box");
       if (!ordersCache) {
@@ -1548,7 +1516,6 @@
       box.innerHTML = `<div class="strip">${pills}</div>${yearsHtml}`;
     }
 
-    /* ---------- ИИ ---------- */
     function sendQuick(text) { document.getElementById("ai-question").value = text; askAI(); }
 
     async function askAI() {

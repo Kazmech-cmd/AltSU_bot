@@ -39,7 +39,6 @@ class FakeSession(BaseSession):
                 message_id=1000 + len(self.requests), date=datetime.datetime.now(),
                 chat=Chat(id=1, type="private"), text=getattr(method, "text", ""),
             )
-            # настоящая сессия привязывает ответ к боту сама; здесь делаем это вручную
             return Message.model_validate(reply.model_dump(exclude_none=True), context={"bot": bot})
         return True
 
@@ -136,8 +135,6 @@ async def login(h: Harness, password: str = "secret") -> None:
     await h.say(password)
 
 
-# ---------- вход ----------
-
 async def test_successful_login(make):
     h = make()
     await login(h)
@@ -158,7 +155,7 @@ async def test_failed_login_asks_again(make):
     await login(h)
     assert h.app.sessions.get(1) is None
     assert "Вход не удался" in h.last
-    await h.say("student")  # снова вводим логин -> просит пароль
+    await h.say("student")
     assert "пароль" in h.last.lower()
 
 
@@ -170,7 +167,7 @@ async def test_login_is_blocked_after_too_many_failures(make):
     assert "Лимит попыток" in h.last
     await h.say("/login")
     assert "Слишком много" in h.last
-    assert len(h.app.portal.logins) == 2  # третьей попытки к порталу не было
+    assert len(h.app.portal.logins) == 2
 
 
 async def test_portal_down_during_login(make):
@@ -179,8 +176,6 @@ async def test_portal_down_during_login(make):
     assert "недоступен" in h.last
     assert h.app.sessions.get(1) is None
 
-
-# ---------- данные ----------
 
 async def test_data_requires_login(make):
     h = make()
@@ -194,7 +189,7 @@ async def test_plan_shows_current_course_by_default(make):
     await h.say("Мой учебный план")
     text = "\n".join(h.texts())
     assert "2 курс, 2026-2027" in text and "Семестр 3" in text and "Семестр 4" in text
-    assert "Семестр 1" not in text and "Семестр 5" not in text  # чужие курсы не показываем
+    assert "Семестр 1" not in text and "Семестр 5" not in text
 
 
 async def test_plan_command_with_course_number(make):
@@ -237,7 +232,7 @@ async def test_course_button_switches_course_without_reloading_the_portal(make):
     h = make()
     await login(h)
     await h.say("/plan")
-    h.app.portal.fetch_error = PortalUnavailable()  # если бот полезет в кабинет, ответ будет ошибкой
+    h.app.portal.fetch_error = PortalUnavailable()
     await h.press("plan:3")
     text = h.texts()[-2] + h.last
     assert "3 курс, 2027-2028" in text and "Семестр 5" in text
@@ -322,7 +317,7 @@ async def test_portal_error_on_fetch(make):
     h.app.portal.fetch_error = PortalUnavailable()
     await h.say("/timetable")
     assert "Не удалось получить данные" in h.last
-    assert h.app.sessions.get(1) == COOKIES  # сессия при этом остаётся
+    assert h.app.sessions.get(1) == COOKIES
 
 
 async def test_sessions_are_isolated_between_users(make):
@@ -340,8 +335,6 @@ async def test_logout(make):
     await h.say("/plan")
     assert "Сначала войдите" in h.last
 
-
-# ---------- ИИ ----------
 
 async def test_ai_question_with_prefix(make):
     assistant = FakeAssistant()
@@ -385,8 +378,6 @@ async def test_ai_requires_login(make):
     await h.say("Бот: привет")
     assert "Сначала войдите" in h.last
 
-
-# ---------- прочее ----------
 
 async def test_unknown_text_gets_hint(make):
     h = make()

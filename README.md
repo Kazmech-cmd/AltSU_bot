@@ -1,104 +1,68 @@
-# AltSU_bot
+# AltSU Bot
 
-Telegram-бот для личного кабинета АлтГУ: показывает учебный план, сообщения и расписание,
-а по запросу отвечает на вопросы по расписанию с помощью ИИ.
+**English** | [Русский](README.ru.md)
 
-Проект начинался как дипломная работа колледжа (2025). Эта версия — переработанная:
-современные библиотеки, безопасное хранение секретов и паролей, тесты.
+Telegram bot and Mini App for the Altai State University student portal (`lk.asu.ru`).
 
-## Возможности
+## Features
 
-| Команда / кнопка | Что делает |
-|---|---|
-| `/login`, «Войти в аккаунт» | вход в личный кабинет (логин и пароль вводятся в чате) |
-| `/plan`, «Мой учебный план» | учебный план **текущего курса** по семестрам: часы, контроль, оценка, дата; кнопки «1 курс / 2 курс / 3 курс» под таблицей (или `/plan 1`, `/plan 2`, `/plan 3`) |
-| `/messages`, «Сообщения» | последние 10 сообщений |
-| `/timetable`, «Моё расписание» | расписание на неделю |
-| «Бот: …» или `/ask …` | вопрос по расписанию («Бот: что у меня завтра?») |
-| `/logout`, «Выйти» | выход, сессия удаляется |
+- **Timetable** — current and next week schedule (`/timetable`, Mini App)
+- **Study Plan** — subjects, hours, grades, and course switching (`/plan`, `/plan 1..N`)
+- **Messages** — view inbox, read, and send messages (`/messages`, Mini App)
+- **Certificates & Orders** — request, cancel, download certificates, and view orders (Mini App)
+- **AI Assistant** — answer questions about your schedule (`/ask ...` or `Бот: ...`)
 
-## Быстрый старт
+## Tech Stack
 
-Нужны Python 3.10+ и Google Chrome (он используется только для входа и как запасной вариант).
+- Python 3.12, `aiogram` 3, `FastAPI`, `uvicorn`
+- `httpx`, `BeautifulSoup4`, `lxml`, `selenium` (optional browser fallback)
+- `openai` SDK (Google Gemini, OpenAI, or compatible endpoints)
+- `cryptography` (Fernet) + optional Upstash Redis session storage
+
+## Quick Start
 
 ```bash
 python -m venv venv
-venv\Scripts\activate          # Windows;  macOS/Linux: source venv/bin/activate
+# Windows: venv\Scripts\activate
+# Linux/macOS: source venv/bin/activate
+
 pip install -r requirements.txt
+```
 
-copy .env.example .env         # macOS/Linux: cp .env.example .env
+Create a `.env` file with at least `BOT_TOKEN` and run:
 
+```bash
 python -m altgu_bot
 ```
 
-## Защита от утечек секретов
+### Environment Variables
 
-`scripts/check_secrets.py` ищет в проекте токены Telegram, ключи OpenAI/Google/GitHub, приватные ключи,
-пароли в коде и сохранённые HTML-страницы. Может работать как pre-commit хук (`--install-hook`)
-и блокировать коммит, если что-то найдено. Найденный секрет печатается только частично.
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `BOT_TOKEN` | Yes | — | Telegram bot token |
+| `GEMINI_API_KEY` | No | — | Google Gemini API key for AI assistant |
+| `OPENAI_API_KEY` | No | — | OpenAI (or compatible) API key |
+| `UPSTASH_REDIS_REST_URL` | No | — | Upstash Redis REST URL for sessions |
+| `UPSTASH_REDIS_REST_TOKEN` | No | — | Upstash Redis REST token |
+| `PORTAL_URL` | No | `https://lk.asu.ru` | Portal base URL |
+| `FETCH_MODE` | No | `auto` | `auto`, `http`, or `selenium` |
+| `TIMEZONE` | No | `Asia/Barnaul` | Timezone for AI & study plan |
+| `WEBAPP_PORT` | No | `8000` | FastAPI / Mini App port |
 
-## Тесты
+## Docker
+
+```bash
+# HTTP mode (lightweight)
+docker build -t altgu-bot .
+docker run --env-file .env -p 8000:8000 altgu-bot
+
+# With Chromium + Selenium
+docker build -f Dockerfile.selenium -t altgu-bot-selenium .
+```
+
+## Tests
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
 ```
-
-173 теста, браузер, Telegram и интернет не нужны:
-
-- `test_parsers.py` — разбор HTML (учебный план, сообщения, расписание), в т.ч. пустые и «сломанные» страницы;
-- `test_formatters.py` — экранирование HTML, разбиение длинных таблиц под лимит Telegram (4096 символов);
-- `test_sessions.py` — время жизни сессии и блокировка перебора пароля;
-- `test_config_and_portal.py` — проверка настроек, определение страницы входа;
-- `test_check_secrets.py` — поиск секретов, запрещённые файлы, настоящий git и блокировка коммита хуком;
-- `test_handlers.py` — сквозные сценарии диалога на настоящих хендлерах с поддельными Telegram и порталом:
-  вход, удаление сообщения с паролем, блокировка после неудачных попыток, истёкшая сессия, ИИ.
-
-## Структура
-
-```
-altgu_bot/
-  config.py      настройки из .env / переменных окружения
-  portal.py      вход (Selenium) и загрузка страниц (HTTP с запасным браузером)
-  parsers.py     HTML -> данные (чистые функции)
-  formatters.py  данные -> текст для Telegram, разбиение на сообщения
-  sessions.py    хранение сессий с TTL, защита от перебора пароля
-  ai.py          ИИ-помощник (OpenAI)
-  handlers.py    диалог с пользователем (aiogram 3)
-  __main__.py    запуск
-scripts/         check_secrets.py — проверка секретов перед публикацией
-tests/           тесты и сохранённые HTML-страницы (tests/fixtures)
-```
-
-## Что изменилось по сравнению с дипломной версией
-
-| Было | Стало |
-|---|---|
-| Токены Telegram и OpenAI прямо в коде | всё в `.env`, ошибка с подсказкой, если токена нет |
-| Пароль оставался в истории чата | сообщение с паролем удаляется сразу; пароль нигде не хранится |
-| Cookie хранились вечно | сессия живёт `SESSION_TTL` секунд, есть `/logout` |
-| Пароль можно было подбирать бесконечно | не более 3 неудачных входов за 10 минут |
-| Новый Chrome на каждый запрос + `sleep(3)` | быстрый HTTP с cookie; браузер — только для входа и как запасной вариант; ожидание нужной таблицы вместо фиксированной паузы |
-| Много пользователей = много Chrome сразу | не более `MAX_BROWSERS` одновременно |
-| aiogram 2 (`contrib`), устаревшая библиотека | aiogram 3 |
-| `openai.ChatCompletion` (openai < 1.0) | `AsyncOpenAI`, таймаут, обработка ошибок, дата и день недели в запросе |
-| Markdown: падал на символах `*` `_` в данных | HTML-режим с экранированием |
-| Длинный учебный план мог не отправиться (лимит Telegram) | автоматически делится на сообщения, шапка таблицы в каждом |
-| Предметы хранились в словаре по названию (дубликаты терялись) | список, ничего не теряется |
-| Код парсеров и бота в одном классе, без тестов | модули + 173 теста |
-
-## Ограничения и честные оговорки
-
-- **Как кабинет отдаёт учебный план.** Таблицы плана подгружаются на странице скриптом, причём сразу все курсы одним ответом
-  (`POST /ajax/`), а показывается выбранный. Поэтому план всегда берётся через браузер, а бот сам выбирает текущий курс
-  (по вкладке, открытой на странице, а если её нет — по учебному году). В вёрстке кабинета также есть ошибка (сломанный тег `<tbody`),
-  из-за которой теряется заголовок первого семестра; парсер её учитывает.
-- **Селекторы портала** (`decanat-student-plan`, `timetable-week`, `list_table`, поля входа)
-  взяты из дипломной версии. Если вёрстка `lk.asu.ru` с тех пор изменилась, парсеры придётся поправить.
-- **HTML-файлы в `tests/fixtures` — синтетические**, собраны по этим селекторам, а не сохранены с настоящего портала.
-- Сетевая часть (`portal.py`) и вызов OpenAI проверены только через подмену в тестах, не вживую.
-- Если режим `auto` по HTTP не получает нужную страницу, он сам откатывается на браузер. Можно зафиксировать
-  `FETCH_MODE=selenium` (медленнее, но как в дипломной версии).
-- Бот рассчитан на работу **со своим аккаунтом**: при входе пароль проходит через сервер, где запущен бот.
-- **ИИ-помощник** работает через Google Gemini (`GEMINI_API_KEY`), OpenAI (`OPENAI_API_KEY`) или локальный Ollama (см. `.env.example`).
-  При вопросе «Бот: …» расписание отправляется выбранному сервису; без ключей помощник выключен.

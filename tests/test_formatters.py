@@ -23,8 +23,6 @@ def _course(*semesters: Semester, total=None, passed=None) -> CoursePlan:
     return CoursePlan(course=2, year="2026-2027", semesters=tuple(semesters), total=total, passed=passed)
 
 
-# ---------- pack ----------
-
 def test_pack_respects_limit():
     chunks = pack(["a" * 40] * 10, limit=100)
     assert all(len(c) <= 100 for c in chunks)
@@ -45,8 +43,6 @@ def test_pack_splits_one_oversized_part():
 def test_pack_empty_input():
     assert pack([]) == []
 
-
-# ---------- учебный план ----------
 
 @pytest.fixture
 def course2(load):
@@ -101,7 +97,7 @@ def test_several_controls_are_shortened_and_joined(load):
     retaken = parse_study_plan(load("plan.html")).courses[1].semesters[2]
     text = "\n".join(format_course(_course(retaken)))
     assert "КП+Экзамен" in text and "Отл/Хор" in text
-    assert "26.06.2026" in text and "12.09.2025" not in text  # для составного контроля берётся последняя дата
+    assert "26.06.2026" in text and "12.09.2025" not in text
 
 
 def test_credit_with_mark_is_shortened(course2):
@@ -136,14 +132,12 @@ def test_pre_tags_are_balanced_in_every_message(course2):
         assert message.count("<pre>") == message.count("</pre>") == 1
 
 
-# ---------- расписание ----------
-
 def test_timetable_skips_empty_lessons_and_marks_free_days(load):
     text = format_timetable(parse_timetable(load("timetable.html")))[0]
     assert "<b>Понедельник</b>" in text
     assert "Математика · ауд. 101" in text
-    assert text.count("занятий нет") == 0  # у каждого дня есть пара
-    assert "12:10–13:45" not in text  # третья пара пустая везде
+    assert text.count("занятий нет") == 0
+    assert "12:10–13:45" not in text
 
 
 def test_timetable_free_day_message():
@@ -168,8 +162,6 @@ def test_timetable_to_text_is_plain(load):
 def test_timetable_to_text_when_missing():
     assert timetable_to_text(None) == "Расписание отсутствует."
 
-
-# ---------- сообщения ----------
 
 def test_messages_limit_and_escape(load):
     messages = parse_messages(load("messages.html"))
