@@ -1,7 +1,9 @@
+from unittest.mock import AsyncMock, Mock
+
 import pytest
 
 from altgu_bot.config import ConfigError, Settings
-from altgu_bot.portal import has_marker, looks_like_login_page
+from altgu_bot.portal import PLAN_PAGE, TIMETABLE_PAGE, PortalClient, has_marker, looks_like_login_page
 
 
 def test_settings_defaults():
@@ -57,6 +59,25 @@ def test_marker_found_and_missing(load):
     html = load("timetable.html")
     assert has_marker(html, "table.timetable-week")
     assert not has_marker(html, "table.decanat-student-plan")
+
+
+@pytest.mark.parametrize(
+    ("page", "http_fixture", "use_browser"),
+    [(PLAN_PAGE, None, True), (PLAN_PAGE, "plan.html", False), (TIMETABLE_PAGE, None, False)],
+)
+async def test_http_mode_browser_fallback_for_plan(monkeypatch, load, page, http_fixture, use_browser):
+    portal = PortalClient("https://example.test", fetch_mode="http")
+    http_html = load(http_fixture) if http_fixture else "<html><body></body></html>"
+    rendered_html = load("plan.html")
+    browser = Mock(return_value=rendered_html)
+    monkeypatch.setattr(portal, "_fetch_http", AsyncMock(return_value=http_html))
+    monkeypatch.setattr(portal, "_fetch_browser_sync", browser)
+
+    assert await portal.fetch(page, []) == (rendered_html if use_browser else http_html)
+    if use_browser:
+        browser.assert_called_once_with(page, [])
+    else:
+        browser.assert_not_called()
 
 
 def test_settings_base_url_default_is_none_and_can_be_set():
