@@ -1,0 +1,43 @@
+
+name: altgu-bot
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.selenium
+
+    container_name: altgu-bot
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    environment:
+      FETCH_MODE: http
+      WEBAPP_PORT: "8000"
+      TIMEZONE: Asia/Barnaul
+
+    ports:
+      - "127.0.0.1:18001:8000"
+
+    security_opt:
+      - no-new-privileges:true
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      default:
+      edge:
+        aliases:
+          - altgu-app
+
+networks:
+  default:
+  edge:
+    external: true
+    name: grantsit-edge
