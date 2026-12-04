@@ -44,9 +44,14 @@ class PortalUnavailable(PortalError):
 class Page:
     path: str
     marker_css: str
+    browser_fallback: bool = False
 
 
-PLAN_PAGE = Page("/student/plan/", "table.decanat-student-plan")
+PLAN_PAGE = Page(
+    "/student/plan/",
+    'div.tool-tab-semester[data-tab^="tab-semester-"] table.decanat-student-plan',
+    browser_fallback=True,
+)
 MESSAGES_PAGE = Page("/messages/?limit=100", "table.list_table")
 TIMETABLE_PAGE = Page("/timetable/", "table.timetable-week")
 CERT_PAGE = Page("/student/cert/", "div.cert-form")
@@ -188,16 +193,17 @@ class PortalClient:
 
     async def fetch(self, page: Page, cookies: Cookies) -> str:
         if self._mode in ("auto", "http"):
+            allow_browser_fallback = self._mode == "auto" or page.browser_fallback
             try:
                 html = await self._fetch_http(page, cookies)
             except httpx.HTTPError as exc:
                 logger.warning("HTTP-запрос к %s не удался: %s", page.path, exc)
-                if self._mode == "http":
+                if not allow_browser_fallback:
                     raise PortalUnavailable("Портал не отвечает") from exc
             else:
                 if looks_like_login_page(html):
                     raise SessionExpired("Сессия истекла")
-                if self._mode == "http" or has_marker(html, page.marker_css):
+                if not allow_browser_fallback or has_marker(html, page.marker_css):
                     return html
                 logger.info("На %s нет таблицы в HTTP-ответе, пробую браузер", page.path)
 
