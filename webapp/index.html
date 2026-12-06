@@ -356,6 +356,26 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+    .timetable-group-button { margin-bottom: 10px; }
+    .timetable-group-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex: 0 0 9px;
+    }
+    .timetable-group-options { display: grid; gap: 6px; margin-bottom: 14px; }
+    .timetable-group-option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 42px;
+      padding: 6px 10px;
+      background: var(--fill);
+      border-radius: 10px;
+    }
+    .timetable-group-option input { width: 18px; height: 18px; accent-color: var(--accent); }
+    .timetable-group-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
     .progress-wrap {
       margin-top: 10px;
@@ -855,6 +875,15 @@
     let currentTab = "timetable";
     let docsMode = "certs";
     let timetableCache = null, selectedWeek = "current", selectedDay = null;
+    const timetableGroupStorageKey = `timetable-groups:${tg.initDataUnsafe?.user?.id ?? "local"}`;
+    const timetableGroupColors = ["#88a8ce", "#c8a980", "#53bb9e", "#d5bb55", "#b795bd", "#e68c80"];
+    let timetableGroupFilter = { own: "", hidden: [], onlyOwn: false };
+    try {
+      const saved = JSON.parse(localStorage.getItem(timetableGroupStorageKey));
+      if (saved && typeof saved.own === "string" && Array.isArray(saved.hidden)) {
+        timetableGroupFilter = saved;
+      }
+    } catch (_) {}
     let planCache = null;
     let messagesCache = null;
     let certsCache = null, selectedCertGroupIdx = 0, selectedCertFormId = "";
@@ -972,6 +1001,9 @@
     }
 
     function parseLessonParts(l) {
+      if (l.subject != null) {
+        return { timeStr: l.event_time || l.time, room: l.room, subject: l.subject, teacher: l.teacher };
+      }
       const parts = l.text.split(" · ").map(s => s.trim()).filter(Boolean);
       let timeStr = l.time, room = "", subject = "", teacher = "";
       if (parts.length >= 3 && /^\d{1,2}:\d{2}/.test(parts[0])) {
@@ -991,6 +1023,7 @@
 
       for (const l of lessons) {
         const { timeStr, room, subject } = parseLessonParts(l);
+        const groupLabel = l.group ? ` · ${esc(l.group)}` : "";
         const m = timeStr.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
         if (!m) continue;
         const start = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
@@ -1005,7 +1038,7 @@
                 <span class="live-pill"><span class="live-dot"></span>Сейчас идёт · ${esc(l.number)} пара</span>
                 <span class="live-widget-timer">осталось ${left} мин</span>
               </div>
-              <div class="live-widget-title">${esc(subject)}${room ? ` · ${esc(room)}` : ""}</div>
+              <div class="live-widget-title">${esc(subject)}${room ? ` · ${esc(room)}` : ""}${groupLabel}</div>
               <div class="live-progress"><div class="live-progress-bar" style="width:${pct}%"></div></div>
             </div>`;
         }
@@ -1018,7 +1051,7 @@
                 <span class="live-pill">Далее · ${esc(l.number)} пара в ${m[1]}:${m[2]}</span>
                 <span class="live-widget-timer">${waitText}</span>
               </div>
-              <div class="live-widget-title">${esc(subject)}${room ? ` · ${esc(room)}` : ""}</div>
+              <div class="live-widget-title">${esc(subject)}${room ? ` · ${esc(room)}` : ""}${groupLabel}</div>
             </div>`;
         }
       }
@@ -1031,6 +1064,72 @@
       selectedWeek = week;
       selectedDay = null;
       loadTimetable();
+    }
+
+    function showOnlyOwnGroup(groups) {
+      return timetableGroupFilter.onlyOwn && groups.some(group => group.name === timetableGroupFilter.own);
+    }
+
+    function timetableGroupIsVisible(name, groups) {
+      if (showOnlyOwnGroup(groups)) return name === timetableGroupFilter.own;
+      return !timetableGroupFilter.hidden.includes(name);
+    }
+
+    function timetableGroupDot(group) {
+      const color = timetableGroupColors[(group.color_index - 1) % timetableGroupColors.length] || "var(--hint)";
+      return `<span class="timetable-group-dot" style="background:${color}" aria-hidden="true"></span>`;
+    }
+
+    function saveTimetableGroups() {
+      try { localStorage.setItem(timetableGroupStorageKey, JSON.stringify(timetableGroupFilter)); } catch (_) {}
+      loadTimetable();
+    }
+
+    function openTimetableGroups() {
+      const groups = timetableCache?.groups || [];
+      const own = timetableGroupFilter.own;
+      const options = groups.map(group => `
+        <label class="timetable-group-option">
+          <input type="checkbox" value="${esc(group.name)}" ${timetableGroupIsVisible(group.name, groups) ? "checked" : ""}
+                 onchange="toggleTimetableGroup(this.value, this.checked)">
+          ${timetableGroupDot(group)}<span>${esc(group.name)}</span>
+        </label>`).join("");
+      const ownOptions = groups.map(group => `
+        <option value="${esc(group.name)}" ${group.name === own ? "selected" : ""}>${esc(group.name)}</option>`).join("");
+
+      openModal("Группы расписания", `
+        <div class="timetable-group-options">${options}</div>
+        <label class="field-label" for="timetable-own-group">Моя группа</label>
+        <select class="field" id="timetable-own-group" onchange="setTimetableOwnGroup(this.value)">
+          <option value="">Выбрать группу</option>${ownOptions}
+        </select>
+        <div class="timetable-group-actions">
+          <button class="chip" onclick="setTimetableGroupMode(true)" ${groups.some(group => group.name === own) ? "" : "disabled"}>Только моя</button>
+          <button class="chip" onclick="setTimetableGroupMode(false)">Показать все</button>
+        </div>`);
+    }
+
+    function toggleTimetableGroup(name, visible) {
+      const groups = timetableCache.groups;
+      timetableGroupFilter.hidden = groups.filter(group =>
+        group.name === name ? !visible : !timetableGroupIsVisible(group.name, groups)
+      ).map(group => group.name);
+      timetableGroupFilter.onlyOwn = false;
+      saveTimetableGroups();
+    }
+
+    function setTimetableOwnGroup(name) {
+      timetableGroupFilter.own = name;
+      if (!name) timetableGroupFilter.onlyOwn = false;
+      saveTimetableGroups();
+      openTimetableGroups();
+    }
+
+    function setTimetableGroupMode(onlyOwn) {
+      timetableGroupFilter.onlyOwn = onlyOwn;
+      timetableGroupFilter.hidden = [];
+      saveTimetableGroups();
+      openTimetableGroups();
     }
 
     async function loadTimetable(dayToSelect = null) {
@@ -1047,11 +1146,16 @@
           <button class="${selectedWeek === 'current' ? 'active' : ''}" onclick="switchWeek('current')">Текущая неделя</button>
           <button class="${selectedWeek === 'next' ? 'active' : ''}" onclick="switchWeek('next')">Следующая неделя</button>
         </div>` : "";
+      const groups = timetableCache.groups || [];
+      const filterGroups = groups.length > 1;
+      const visibleGroups = groups.filter(group => timetableGroupIsVisible(group.name, groups)).length;
+      const groupButton = filterGroups ? `
+        <button class="chip timetable-group-button" onclick="openTimetableGroups()">Группы · ${visibleGroups}/${groups.length}</button>` : "";
 
       const daysObj = timetableCache[selectedWeek] || {};
       const dayKeys = Object.keys(daysObj);
       if (!dayKeys.length) {
-        box.innerHTML = `${weekSwitcher}<div class="card" style="color:var(--hint); text-align:center;">Расписание на эту неделю не опубликовано.</div>`;
+        box.innerHTML = `${weekSwitcher}${groupButton}<div class="card" style="color:var(--hint); text-align:center;">Расписание на эту неделю не опубликовано.</div>`;
         return;
       }
       const todayKey = detectTodayKey(dayKeys);
@@ -1065,12 +1169,14 @@
         return `<button class="chip ${d === selectedDay ? 'active' : ''}" onclick="loadTimetable('${esc(d)}')">${esc(label)}</button>`;
       }).join("");
 
-      const lessons = daysObj[selectedDay] || [];
+      const dayLessons = daysObj[selectedDay] || [];
+      const lessons = filterGroups ? dayLessons.filter(lesson => timetableGroupIsVisible(lesson.group, groups)) : dayLessons;
       const liveBanner = (selectedWeek === "current" && selectedDay === todayKey) ? buildLiveWidget(lessons) : "";
 
       const cards = lessons.length ? lessons.map(l => {
         const { timeStr, room, subject, teacher } = parseLessonParts(l);
         const startHour = (timeStr.split(/[–-]/)[0] || "").trim();
+        const group = groups.find(group => group.name === l.group);
         return `
           <div class="card lesson-card">
             <div class="lesson-time-col">
@@ -1081,14 +1187,15 @@
               <div class="lesson-time-range">${esc(timeStr)}</div>
               <div class="lesson-title">${esc(subject)}</div>
               <div class="lesson-meta">
+                ${group ? `<span class="badge">${timetableGroupDot(group)}<span>${esc(group.name)}</span></span>` : ""}
                 ${room ? `<span class="badge accent">${ICONS.pin}<span>${esc(room)}</span></span>` : ""}
                 ${teacher ? `<span class="badge">${ICONS.user}<span>${esc(teacher)}</span></span>` : ""}
               </div>
             </div>
           </div>`;
-      }).join("") : '<div class="card" style="color:var(--hint); text-align:center;">В этот день занятий нет</div>';
+      }).join("") : `<div class="card" style="color:var(--hint); text-align:center;">${dayLessons.length ? "В выбранных группах на этот день занятий нет" : "В этот день занятий нет"}</div>`;
 
-      box.innerHTML = `${weekSwitcher}<div class="strip">${pills}</div>${liveBanner}<div class="sec-title">${esc(selectedDay)}</div>${cards}`;
+      box.innerHTML = `${weekSwitcher}${groupButton}<div class="strip">${pills}</div>${liveBanner}<div class="sec-title">${esc(selectedDay)}</div>${cards}`;
     }
 
     function gradeBadgeClass(g) {

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from altgu_bot.parsers import parse_messages, parse_study_plan, parse_timetable
+from altgu_bot.parsers import parse_messages, parse_study_plan, parse_timetable, parse_timetable_week
 
 
 @pytest.fixture
@@ -190,3 +190,38 @@ def test_timetable_without_table_is_none():
 def test_timetable_without_day_columns_is_none():
     html = '<table class="timetable-week"><thead><tr><th>№</th><th>Время</th></tr></thead></table>'
     assert parse_timetable(html) is None
+
+
+def test_timetable_splits_groups_in_one_slot_and_reuses_legend_for_next_week():
+    legend = """
+    <div class="timetable-accounts">
+      <div><span class="timetable-fav-1" data-fav="1"></span><a>Группа 1.101</a></div>
+      <div><span class="timetable-fav-2" data-fav="2"></span><a>Группа 1.102</a></div>
+    </div>
+    """
+    table = """
+    <table class="timetable-week">
+      <thead><tr><th>№</th><th>Время</th><th>Среда</th></tr></thead>
+      <tbody><tr><td>2</td><td>09:40</td><td>
+        <div class="timetable-event timetable-fav-1">
+          <div>09:40 &ndash; 11:10</div>
+          <div><span class="timetable-event-room">207 С</span> лаб. Программирование</div>
+          <div>Преподаватель А.</div>
+        </div>
+        <div class="timetable-event timetable-fav-2">
+          <div>09:40 &ndash; 11:10</div>
+          <div><span class="timetable-event-room"></span> пр.з. Философия</div>
+          <div>Преподаватель Б.</div>
+        </div>
+      </td></tr></tbody>
+    </table>
+    """
+    timetable, groups = parse_timetable_week(legend + table)
+    assert groups == {"1": "Группа 1.101", "2": "Группа 1.102"}
+    first, second = timetable["Среда"]
+    assert (first.number, first.time, first.event_time) == ("2", "09:40", "09:40 – 11:10")
+    assert (first.group, first.room) == ("Группа 1.101", "207 С")
+    assert (second.group, second.room, second.subject, second.teacher) == (
+        "Группа 1.102", "", "пр.з. Философия", "Преподаватель Б.",
+    )
+    assert parse_timetable_week(table, groups) == (timetable, groups)

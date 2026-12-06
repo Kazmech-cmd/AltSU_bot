@@ -29,7 +29,7 @@ from .parsers import (
     parse_messages,
     parse_orders,
     parse_study_plan,
-    parse_timetable,
+    parse_timetable_week,
 )
 from .portal import (
     CERT_PAGE,
@@ -139,8 +139,9 @@ def create_api(app_state: App) -> FastAPI:
 
     async def _fetch_two_weeks(cookies: Cookies):
         html_curr = await app_state.portal.fetch(TIMETABLE_PAGE, cookies)
-        tt_curr = parse_timetable(html_curr) or {}
+        tt_curr, current_groups = parse_timetable_week(html_curr)
         tt_next = {}
+        next_groups = {}
         next_week_id = extract_next_week_id(html_curr)
         if next_week_id:
             try:
@@ -150,10 +151,13 @@ def create_api(app_state: App) -> FastAPI:
                     referer="/timetable/",
                     as_text=True,
                 )
-                tt_next = parse_timetable(str(html_next)) or {}
+                tt_next, next_groups = parse_timetable_week(str(html_next), current_groups)
             except Exception as exc:
                 logger.warning("Не удалось загрузить следующую неделю: %s", exc)
-        return tt_curr, tt_next
+        groups = {name: int(group_id) for group_id, name in current_groups.items()}
+        for group_id, name in next_groups.items():
+            groups.setdefault(name, int(group_id))
+        return tt_curr or {}, tt_next or {}, groups
 
     @api.get("/api/me")
     async def api_me(user_id: int = Depends(get_telegram_user_id)):
@@ -193,11 +197,12 @@ def create_api(app_state: App) -> FastAPI:
     async def api_timetable(auth=Depends(require_cookies)):
         user_id, cookies = auth
         try:
-            tt_curr, tt_next = await _run_with_relogin(user_id, cookies, _fetch_two_weeks)
+            tt_curr, tt_next, groups = await _run_with_relogin(user_id, cookies, _fetch_two_weeks)
         except PortalUnavailable as exc:
             raise HTTPException(status_code=503, detail="Портал недоступен") from exc
 
         return {
+            "groups": [{"name": name, "color_index": index} for name, index in groups.items()],
             "current": {
                 day: [asdict(lesson) for lesson in lessons if lesson.text]
                 for day, lessons in tt_curr.items()
@@ -403,7 +408,7 @@ def create_api(app_state: App) -> FastAPI:
             raise HTTPException(status_code=400, detail=f"Вопрос длиннее {MAX_QUESTION_LEN} символов")
 
         try:
-            tt_curr, tt_next = await _run_with_relogin(user_id, cookies, _fetch_two_weeks)
+            tt_curr, tt_next, _ = await _run_with_relogin(user_id, cookies, _fetch_two_weeks)
         except PortalUnavailable as exc:
             raise HTTPException(status_code=503, detail="Портал недоступен") from exc
 

@@ -75,6 +75,11 @@ class Lesson:
     number: str
     time: str
     text: str
+    group: str | None = None
+    event_time: str | None = None
+    room: str | None = None
+    subject: str | None = None
+    teacher: str | None = None
 
 
 Timetable = dict[str, list[Lesson]]
@@ -252,17 +257,34 @@ def extract_next_week_id(html: str) -> str | None:
 
 def parse_timetable(html: str) -> Timetable | None:
     """None — если таблицы расписания на странице нет."""
-    table = _soup(html).find("table", class_="timetable-week")
+    timetable, _ = parse_timetable_week(html)
+    return timetable
+
+
+def parse_timetable_week(
+    html: str, previous_groups: dict[str, str] | None = None,
+) -> tuple[Timetable | None, dict[str, str]]:
+    soup = _soup(html)
+    groups = {}
+    for marker in soup.select(".timetable-accounts [data-fav]"):
+        link = marker.find_next_sibling("a")
+        if link is not None and (name := _text(link)) and marker["data-fav"].isdecimal():
+            groups[marker["data-fav"]] = name
+    # AJAX может вернуть неделю без легенды. Тогда берём легенду с полной страницы.
+    groups = groups or previous_groups or {}
+
+    table = soup.find("table", class_="timetable-week")
     if table is None:
-        return None
+        return None, groups
 
     head = table.find("thead") or table.find("tr")
     if head is None:
-        return None
+        return None, groups
     days = [_text(th) for th in head.find_all("th")[2:]]
     if not days:
-        return None
+        return None, groups
 
+    group_classes = {f"timetable-fav-{group_id}": name for group_id, name in groups.items()}
     timetable: Timetable = {day: [] for day in days}
     for row in table.find_all("tr"):
         cells = row.find_all("td")
@@ -270,9 +292,31 @@ def parse_timetable(html: str) -> Timetable | None:
             continue
         number, time = _text(cells[0]), _text(cells[1])
         for i, day in enumerate(days):
-            lines = [line for line in cells[i + 2].get_text("\n", strip=True).split("\n") if line]
-            timetable[day].append(Lesson(number=number, time=time, text=" · ".join(lines)))
-    return timetable
+            cell = cells[i + 2]
+            events = cell.select(".timetable-event")
+            if events:
+                timetable[day].extend(
+                    _parse_timetable_event(event, number, time, group_classes) for event in events
+                )
+            else:
+                lines = cell.get_text("\n", strip=True).splitlines()
+                timetable[day].append(Lesson(number, time, " · ".join(filter(None, lines))))
+    return timetable, groups
+
+
+def _parse_timetable_event(event: Tag, number: str, time: str, group_classes: dict[str, str]) -> Lesson:
+    group = next((group_classes[cls] for cls in event.get("class", ()) if cls in group_classes), None)
+    text = " · ".join(event.stripped_strings)
+    parts = event.find_all("div", recursive=False)
+    if len(parts) < 2:
+        return Lesson(number, time, text, group=group)
+
+    room_node = parts[1].select_one(".timetable-event-room")
+    room = _text(room_node) if room_node is not None else ""
+    subject = _text(parts[1]).removeprefix(room).strip()
+    teacher = " · ".join(filter(None, map(_text, parts[2:])))
+    return Lesson(number, time, text, group=group, event_time=_text(parts[0]),
+                  room=room, subject=subject, teacher=teacher)
 
 def parse_certs(html: str) -> dict:
     """Разбирает страницу /student/cert/: доступные формы заказа и список заказанных справок."""
