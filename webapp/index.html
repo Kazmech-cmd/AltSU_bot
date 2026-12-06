@@ -375,7 +375,8 @@
       border-radius: 10px;
     }
     .timetable-group-option input { width: 18px; height: 18px; accent-color: var(--accent); }
-    .timetable-group-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button.timetable-group-option { border: 0; color: var(--text); font: inherit; text-align: left; }
+    .timetable-group-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
     .progress-wrap {
       margin-top: 10px;
@@ -877,10 +878,10 @@
     let timetableCache = null, selectedWeek = "current", selectedDay = null;
     const timetableGroupStorageKey = `timetable-groups:${tg.initDataUnsafe?.user?.id ?? "local"}`;
     const timetableGroupColors = ["#88a8ce", "#c8a980", "#53bb9e", "#d5bb55", "#b795bd", "#e68c80"];
-    let timetableGroupFilter = { own: "", hidden: [], onlyOwn: false };
+    let timetableGroupFilter = { hidden: [] };
     try {
       const saved = JSON.parse(localStorage.getItem(timetableGroupStorageKey));
-      if (saved && typeof saved.own === "string" && Array.isArray(saved.hidden)) {
+      if (saved && Array.isArray(saved.hidden)) {
         timetableGroupFilter = saved;
       }
     } catch (_) {}
@@ -1066,13 +1067,14 @@
       loadTimetable();
     }
 
-    function showOnlyOwnGroup(groups) {
-      return timetableGroupFilter.onlyOwn && groups.some(group => group.name === timetableGroupFilter.own);
+    function timetableGroupIsVisible(name, groups) {
+      const { own, onlyOwn } = timetableGroupFilter;
+      if (onlyOwn && groups.some(group => group.name === own)) return name === own;
+      return !timetableGroupFilter.hidden.includes(name);
     }
 
-    function timetableGroupIsVisible(name, groups) {
-      if (showOnlyOwnGroup(groups)) return name === timetableGroupFilter.own;
-      return !timetableGroupFilter.hidden.includes(name);
+    function allTimetableGroupsVisible(groups) {
+      return groups.every(group => timetableGroupIsVisible(group.name, groups));
     }
 
     function timetableGroupDot(group) {
@@ -1085,49 +1087,53 @@
       loadTimetable();
     }
 
-    function openTimetableGroups() {
+    function openTimetableGroups(pickOwn = false) {
       const groups = timetableCache?.groups || [];
-      const own = timetableGroupFilter.own;
-      const options = groups.map(group => `
-        <label class="timetable-group-option">
-          <input type="checkbox" value="${esc(group.name)}" ${timetableGroupIsVisible(group.name, groups) ? "checked" : ""}
-                 onchange="toggleTimetableGroup(this.value, this.checked)">
-          ${timetableGroupDot(group)}<span>${esc(group.name)}</span>
-        </label>`).join("");
-      const ownOptions = groups.map(group => `
-        <option value="${esc(group.name)}" ${group.name === own ? "selected" : ""}>${esc(group.name)}</option>`).join("");
-
-      openModal("Группы расписания", `
+      const options = groups.map(group => {
+        const label = `${timetableGroupDot(group)}<span>${esc(group.name)}</span>`;
+        if (pickOwn) return `
+          <button type="button" class="timetable-group-option" value="${esc(group.name)}"
+                  onclick="showOnlyMyTimetableGroup(this.value)">${label}</button>`;
+        return `
+          <label class="timetable-group-option">
+            <input type="checkbox" value="${esc(group.name)}" ${timetableGroupIsVisible(group.name, groups) ? "checked" : ""}
+                   onchange="toggleTimetableGroup(this.value, this.checked)">${label}
+          </label>`;
+      }).join("");
+      const ownIsAvailable = groups.some(group => group.name === timetableGroupFilter.own);
+      const actions = pickOwn ? `<button class="chip" onclick="openTimetableGroups()">Назад</button>` : `
+        <button class="chip" id="timetable-toggle-all" onclick="toggleAllTimetableGroups()">${allTimetableGroupsVisible(groups) ? "Снять все" : "Выбрать все"}</button>
+        <button class="chip" onclick="showOnlyMyTimetableGroup()">Только моя</button>
+        ${ownIsAvailable ? '<button class="chip" onclick="openTimetableGroups(true)">Сменить свою</button>' : ""}`;
+      openModal(pickOwn ? "Выбери свою группу" : "Группы расписания", `
         <div class="timetable-group-options">${options}</div>
-        <label class="field-label" for="timetable-own-group">Моя группа</label>
-        <select class="field" id="timetable-own-group" onchange="setTimetableOwnGroup(this.value)">
-          <option value="">Выбрать группу</option>${ownOptions}
-        </select>
-        <div class="timetable-group-actions">
-          <button class="chip" onclick="setTimetableGroupMode(true)" ${groups.some(group => group.name === own) ? "" : "disabled"}>Только моя</button>
-          <button class="chip" onclick="setTimetableGroupMode(false)">Показать все</button>
-        </div>`);
+        <div class="timetable-group-actions">${actions}</div>`);
     }
 
     function toggleTimetableGroup(name, visible) {
       const groups = timetableCache.groups;
-      timetableGroupFilter.hidden = groups.filter(group =>
+      const hidden = groups.filter(group =>
         group.name === name ? !visible : !timetableGroupIsVisible(group.name, groups)
       ).map(group => group.name);
-      timetableGroupFilter.onlyOwn = false;
+      timetableGroupFilter = { own: timetableGroupFilter.own, hidden };
       saveTimetableGroups();
+      document.getElementById("timetable-toggle-all").textContent = allTimetableGroupsVisible(groups) ? "Снять все" : "Выбрать все";
     }
 
-    function setTimetableOwnGroup(name) {
-      timetableGroupFilter.own = name;
-      if (!name) timetableGroupFilter.onlyOwn = false;
+    function toggleAllTimetableGroups() {
+      const groups = timetableCache.groups;
+      const hidden = allTimetableGroupsVisible(groups) ? groups.map(group => group.name) : [];
+      timetableGroupFilter = { own: timetableGroupFilter.own, hidden };
       saveTimetableGroups();
       openTimetableGroups();
     }
 
-    function setTimetableGroupMode(onlyOwn) {
-      timetableGroupFilter.onlyOwn = onlyOwn;
-      timetableGroupFilter.hidden = [];
+    function showOnlyMyTimetableGroup(own = timetableGroupFilter.own) {
+      if (!timetableCache.groups.some(group => group.name === own)) {
+        openTimetableGroups(true);
+        return;
+      }
+      timetableGroupFilter = { own, onlyOwn: true, hidden: [] };
       saveTimetableGroups();
       openTimetableGroups();
     }
@@ -1170,7 +1176,9 @@
       }).join("");
 
       const dayLessons = daysObj[selectedDay] || [];
-      const lessons = filterGroups ? dayLessons.filter(lesson => timetableGroupIsVisible(lesson.group, groups)) : dayLessons;
+      const lessons = filterGroups
+        ? dayLessons.filter(lesson => visibleGroups > 0 && timetableGroupIsVisible(lesson.group, groups))
+        : dayLessons;
       const liveBanner = (selectedWeek === "current" && selectedDay === todayKey) ? buildLiveWidget(lessons) : "";
 
       const cards = lessons.length ? lessons.map(l => {
