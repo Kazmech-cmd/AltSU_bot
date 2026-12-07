@@ -176,6 +176,17 @@
     .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
     .badge.err { background: var(--err-bg); color: var(--err-text); }
 
+    .plan-subject-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .plan-subject-heading > strong { min-width: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+    .plan-subject-heading > .badge { flex-shrink: 0; max-width: 45%; word-break: normal; }
+    .plan-subject-meta { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+    .plan-assessments { display: grid; gap: 5px; margin-top: 8px; }
+
     .strip {
       display: flex;
       gap: 8px;
@@ -885,7 +896,7 @@
         timetableGroupFilter = saved;
       }
     } catch (_) {}
-    let planCache = null;
+    let planCache = null, selectedPlanCourse = null, planStatusFilter = "all";
     let messagesCache = null;
     let certsCache = null, selectedCertGroupIdx = 0, selectedCertFormId = "";
     let ordersCache = null, selectedOrderGroup = null;
@@ -965,6 +976,8 @@
       haptic("medium");
       await api("/api/logout", { method: "POST" }).catch(() => {});
       timetableCache = planCache = messagesCache = certsCache = ordersCache = null;
+      selectedPlanCourse = null;
+      planStatusFilter = "all";
       showLogin();
     }
 
@@ -1210,12 +1223,63 @@
     }
 
     function gradeBadgeClass(g) {
-      g = g.toLowerCase();
-      if (g.includes("отл") || g.includes("зачт") || g === "5") return "ok";
-      if (g.includes("хор") || g === "4") return "accent";
-      if (g.includes("удов") || g === "3") return "warn";
-      if (g.includes("неуд") || g.includes("незач") || g === "2") return "err";
+      const grade = g.toLowerCase().replace(/ё/g, "е").replace(/[\s.]+/g, "");
+      if (/^(5|отл(?:ично)?|зач(?:ет|т(?:ено)?)?)$/.test(grade)) return "ok";
+      if (/^(4|хор(?:ошо)?)$/.test(grade)) return "accent";
+      if (/^(3|удов(?:л(?:етворительно)?)?)$/.test(grade)) return "warn";
+      if (/^(2|неуд(?:овл(?:етворительно)?)?|незач(?:ет|т(?:ено)?)?|неявка)$/.test(grade)) return "err";
       return "";
+    }
+
+    function planAssessments(subject) {
+      const controls = subject.controls || [];
+      const grades = subject.grades || [];
+      const dates = subject.dates || [];
+      const readValue = value => {
+        const text = (value || "").trim();
+        return /^[-–—]+$/.test(text) ? "" : text;
+      };
+      const items = Array.from({ length: Math.max(controls.length, grades.length) }, (_, index) => {
+        const grade = readValue(grades[index]);
+        return { control: readValue(controls[index]), grade, gradeClass: gradeBadgeClass(grade), date: readValue(dates[index]) };
+      }).filter(item => item.control || item.grade);
+      const passed = items.filter(item => ["ok", "accent", "warn"].includes(item.gradeClass)).length;
+      const status = !items.length ? "none" : passed === items.length ? "passed" : "remaining";
+      return { items, passed, status };
+    }
+
+    function renderPlanSubject(subject, { items, passed, status }) {
+      const single = items.length === 1 ? items[0] : null;
+      const badge = single ? (single.grade || "Нет оценки")
+        : items.length ? `Сдано ${passed} из ${items.length}` : "Без аттестации";
+      const badgeClass = single ? single.gradeClass : status === "passed" ? "ok" : "";
+      const meta = [subject.code, single?.control, single?.date].filter(Boolean).map(esc).join(" · ");
+      const details = items.length > 1 ? `<div class="plan-assessments">
+        ${items.map(item => `<div class="plan-subject-meta">
+          ${esc(item.control || "Аттестация")} · <span class="badge ${item.gradeClass}">${esc(item.grade || "Нет оценки")}</span>${item.date ? ` · ${esc(item.date)}` : ""}
+        </div>`).join("")}
+      </div>` : "";
+
+      return `<div class="card">
+        <div class="plan-subject-heading">
+          <strong>${esc(subject.title)}</strong><span class="badge ${badgeClass}">${esc(badge)}</span>
+        </div>
+        ${meta ? `<div class="plan-subject-meta">${meta}</div>` : ""}
+        ${details}
+        <div class="hours-grid">
+          <div class="hours-cell"><span>Лек</span><strong>${esc(subject.lecture_hours || "0")}</strong></div>
+          <div class="hours-cell"><span>Пр</span><strong>${esc(subject.practice_hours || "0")}</strong></div>
+          <div class="hours-cell"><span>Лаб</span><strong>${esc(subject.lab_hours || "0")}</strong></div>
+          <div class="hours-cell"><span>Всего</span><strong>${esc(subject.total_hours || "0")} ч</strong></div>
+        </div>
+      </div>`;
+    }
+
+    function switchPlanStatus(filter) {
+      if (planStatusFilter === filter) return;
+      haptic("light");
+      planStatusFilter = filter;
+      loadPlan();
     }
 
     async function loadPlan(selectedCourse = null) {
@@ -1228,7 +1292,9 @@
       const courses = Object.keys(planCache.courses || {});
       if (!courses.length) { box.innerHTML = '<div class="card" style="color:var(--hint); text-align:center;">Учебный план не найден.</div>'; return; }
       if (selectedCourse) haptic("light");
-      const active = String(selectedCourse || planCache.current_course || courses[0]);
+      const requested = String(selectedCourse || selectedPlanCourse || planCache.current_course);
+      const active = courses.includes(requested) ? requested : courses[0];
+      selectedPlanCourse = active;
       const course = planCache.courses[active];
 
       const pills = courses.map(c => `<button class="chip ${c === active ? 'active' : ''}" onclick="loadPlan('${c}')">${c} курс</button>`).join("");
@@ -1245,33 +1311,20 @@
           </div>`;
       }
 
-      const sems = course.semesters.map(sem => `
-        <div class="sec-title">${esc(sem.title || "Дисциплины")}</div>
-        ${sem.subjects.map(s => {
-          const grades = s.grades.filter(Boolean);
-          const controls = s.controls.filter(Boolean);
-          const dates = s.dates.filter(Boolean);
-          const badgeText = grades.length ? grades.join(" / ") : (controls.join(", ") || "—");
-          return `
-            <div class="card">
-              <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
-                <div style="font-weight:600; font-size:14.5px; word-break:break-word;">${esc(s.title)}</div>
-                <span class="badge ${grades.length ? gradeBadgeClass(grades[0]) : ''}">${esc(badgeText)}</span>
-              </div>
-              <div style="font-size:12.5px; color:var(--text-secondary); margin-top:4px;">
-                ${esc(s.code)}${controls.length && grades.length ? " · " + esc(controls.join(", ")) : ""}${dates.length ? " · " + esc(dates[dates.length - 1]) : ""}
-              </div>
-              <div class="hours-grid">
-                <div class="hours-cell"><span>Лек</span><strong>${esc(s.lecture_hours || "0")}</strong></div>
-                <div class="hours-cell"><span>Пр</span><strong>${esc(s.practice_hours || "0")}</strong></div>
-                <div class="hours-cell"><span>Лаб</span><strong>${esc(s.lab_hours || "0")}</strong></div>
-                <div class="hours-cell"><span>Всего</span><strong>${esc(s.total_hours || "0")} ч</strong></div>
-              </div>
-            </div>`;
-        }).join("")}
-      `).join("");
-
-      box.innerHTML = `<div class="strip">${pills}</div>${summary}${sems}`;
+      const filters = [["all", "Все"], ["passed", "Сдано"], ["remaining", "Осталось"]];
+      const filterBar = `<div class="seg" role="group" aria-label="Статус аттестации">${filters.map(([id, label]) => `
+        <button class="${planStatusFilter === id ? "active" : ""}" aria-pressed="${planStatusFilter === id}"
+                onclick="switchPlanStatus('${id}')">${label}</button>`).join("")}</div>`;
+      const sems = course.semesters.map(sem => {
+        const cards = sem.subjects.map(subject => {
+          const assessments = planAssessments(subject);
+          return planStatusFilter === "all" || planStatusFilter === assessments.status
+            ? renderPlanSubject(subject, assessments) : "";
+        }).join("");
+        return cards ? `<div class="sec-title">${esc(sem.title || "Дисциплины")}</div>${cards}` : "";
+      }).join("");
+      const empty = { all: "Дисциплин нет", passed: "Сданных дисциплин пока нет", remaining: "Оставшихся аттестаций нет" };
+      box.innerHTML = `<div class="strip">${pills}</div>${summary}${filterBar}${sems || `<div class="card" style="color:var(--hint); text-align:center;">${empty[planStatusFilter]}</div>`}`;
     }
 
     async function loadMessages() {
