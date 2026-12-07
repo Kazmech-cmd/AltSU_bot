@@ -24,6 +24,7 @@ from .formatters import timetable_to_text
 from .handlers import App, MAX_QUESTION_LEN
 from .parsers import (
     extract_next_week_id,
+    parse_active_profile_groups,
     parse_certs,
     parse_message_detail,
     parse_messages,
@@ -36,6 +37,7 @@ from .portal import (
     MESSAGES_PAGE,
     ORDERS_PAGE,
     PLAN_PAGE,
+    PROFILE_PAGE,
     TIMETABLE_PAGE,
     LoginFailed,
     PortalUnavailable,
@@ -159,6 +161,23 @@ def create_api(app_state: App) -> FastAPI:
             groups.setdefault(name, int(group_id))
         return tt_curr or {}, tt_next or {}, groups
 
+    async def _fetch_timetable(cookies: Cookies):
+        tt_curr, tt_next, groups = await _fetch_two_weeks(cookies)
+        own_group = None
+        if len(groups) > 1:
+            try:
+                profile = await app_state.portal.fetch(PROFILE_PAGE, cookies)
+            except (PortalUnavailable, SessionExpired):
+                logger.warning("Не удалось загрузить профиль для определения учебной группы")
+            else:
+                active_groups = parse_active_profile_groups(profile)
+                if len(active_groups) == 1:
+                    active = next(iter(active_groups)).casefold()
+                    matches = [name for name in groups if " ".join(name.split()).casefold() == active]
+                    if len(matches) == 1:
+                        own_group = matches[0]
+        return tt_curr, tt_next, groups, own_group
+
     @api.get("/api/me")
     async def api_me(user_id: int = Depends(get_telegram_user_id)):
         return {
@@ -197,12 +216,13 @@ def create_api(app_state: App) -> FastAPI:
     async def api_timetable(auth=Depends(require_cookies)):
         user_id, cookies = auth
         try:
-            tt_curr, tt_next, groups = await _run_with_relogin(user_id, cookies, _fetch_two_weeks)
+            tt_curr, tt_next, groups, own_group = await _run_with_relogin(user_id, cookies, _fetch_timetable)
         except PortalUnavailable as exc:
             raise HTTPException(status_code=503, detail="Портал недоступен") from exc
 
         return {
             "groups": [{"name": name, "color_index": index} for name, index in groups.items()],
+            "own_group": own_group,
             "current": {
                 day: [asdict(lesson) for lesson in lessons if lesson.text]
                 for day, lessons in tt_curr.items()

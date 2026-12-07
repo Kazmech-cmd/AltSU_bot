@@ -2,7 +2,13 @@ from datetime import date
 
 import pytest
 
-from altgu_bot.parsers import parse_messages, parse_study_plan, parse_timetable, parse_timetable_week
+from altgu_bot.parsers import (
+    parse_active_profile_groups,
+    parse_messages,
+    parse_study_plan,
+    parse_timetable,
+    parse_timetable_week,
+)
 
 
 @pytest.fixture
@@ -225,3 +231,24 @@ def test_timetable_splits_groups_in_one_slot_and_reuses_legend_for_next_week():
         "Группа 1.102", "", "пр.з. Философия", "Преподаватель Б.",
     )
     assert parse_timetable_week(table, groups) == (timetable, groups)
+
+
+def test_profile_reads_active_student_groups_only():
+    profile = """
+    <div class="switch-box"><span data-switch-name="student_fn"></span><span class="switch-title">Студент</span></div>
+    <div class="switch-box-content">
+      <div class="switch-box"><span class="switch-title">Группа 1.101</span></div>
+      <div class="switch-box-content"><div class="tags"><span>Выпускник</span></div></div>
+      <div class="switch-box"><span class="switch-title">Группа&nbsp;1.102</span></div>
+      <div class="switch-box-content"><div class="tags"><span class="t_lower c_green">Учащийся</span></div></div>
+      <div class="switch-box"><span class="switch-title">Группа 1.103</span></div>
+      <div class="switch-box-content"><div class="tags"><span>Учащийся</span></div></div>
+    </div>
+    <div class="switch-box"><span data-switch-name="employee_fn"></span></div>
+    <div class="switch-box-content">
+      <div class="switch-box"><span class="switch-title">Группа 1.104</span></div>
+      <div class="switch-box-content"><div class="tags"><span>Учащийся</span></div></div>
+    </div>
+    """
+    assert parse_active_profile_groups(profile) == {"Группа 1.102", "Группа 1.103"}
+    assert parse_active_profile_groups("<html></html>") == set()

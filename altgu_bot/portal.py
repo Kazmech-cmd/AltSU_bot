@@ -54,6 +54,7 @@ PLAN_PAGE = Page(
 )
 MESSAGES_PAGE = Page("/messages/?limit=100", "table.list_table")
 TIMETABLE_PAGE = Page("/timetable/", "table.timetable-week")
+PROFILE_PAGE = Page("/user/", ".desktop-content .page_title")
 CERT_PAGE = Page("/student/cert/", "div.cert-form")
 ORDERS_PAGE = Page("/student/orders/", "div.decanat-orders")
 NEW_MESSAGE_PAGE = Page("/messages/?action=new", "form")

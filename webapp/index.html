@@ -1068,8 +1068,8 @@
     }
 
     function timetableGroupIsVisible(name, groups) {
-      const { own, onlyOwn } = timetableGroupFilter;
-      if (onlyOwn && groups.some(group => group.name === own)) return name === own;
+      const own = timetableCache?.own_group || timetableGroupFilter.own;
+      if (timetableGroupFilter.onlyOwn && groups.some(group => group.name === own)) return name === own;
       return !timetableGroupFilter.hidden.includes(name);
     }
 
@@ -1100,12 +1100,14 @@
                    onchange="toggleTimetableGroup(this.value, this.checked)">${label}
           </label>`;
       }).join("");
+      const ownFromProfile = timetableCache?.own_group;
       const ownIsAvailable = groups.some(group => group.name === timetableGroupFilter.own);
+      const onlyOwnLabel = ownFromProfile ? "Только моя" : ownIsAvailable ? "Только избранная" : "Выбрать избранную";
       const actions = pickOwn ? `<button class="chip" onclick="openTimetableGroups()">Назад</button>` : `
         <button class="chip" id="timetable-toggle-all" onclick="toggleAllTimetableGroups()">${allTimetableGroupsVisible(groups) ? "Снять все" : "Выбрать все"}</button>
-        <button class="chip" onclick="showOnlyMyTimetableGroup()">Только моя</button>
-        ${ownIsAvailable ? '<button class="chip" onclick="openTimetableGroups(true)">Сменить свою</button>' : ""}`;
-      openModal(pickOwn ? "Выбери свою группу" : "Группы расписания", `
+        <button class="chip" onclick="showOnlyMyTimetableGroup()">${onlyOwnLabel}</button>
+        ${!ownFromProfile && ownIsAvailable ? '<button class="chip" onclick="openTimetableGroups(true)">Сменить избранную</button>' : ""}`;
+      openModal(pickOwn ? "Выбери избранную группу" : "Группы расписания", `
         <div class="timetable-group-options">${options}</div>
         <div class="timetable-group-actions">${actions}</div>`);
     }
@@ -1129,11 +1131,12 @@
     }
 
     function showOnlyMyTimetableGroup(own = timetableGroupFilter.own) {
-      if (!timetableCache.groups.some(group => group.name === own)) {
+      const ownFromProfile = timetableCache.own_group;
+      if (!timetableCache.groups.some(group => group.name === (ownFromProfile || own))) {
         openTimetableGroups(true);
         return;
       }
-      timetableGroupFilter = { own, onlyOwn: true, hidden: [] };
+      timetableGroupFilter = { own: ownFromProfile ? timetableGroupFilter.own : own, onlyOwn: true, hidden: [] };
       saveTimetableGroups();
       openTimetableGroups();
     }

@@ -245,6 +245,26 @@ def parse_message_detail(html: str) -> dict[str, str]:
     }
 
 
+def parse_active_profile_groups(html: str) -> set[str]:
+    section = _soup(html).select_one(
+        '.switch-box:has(> [data-switch-name="student_fn"]) + .switch-box-content'
+    )
+    if section is None:
+        return set()
+
+    active = set()
+    for box in section.select(":scope > .switch-box"):
+        title = box.select_one(":scope > .switch-title")
+        details = box.find_next_sibling()
+        if title is None or details is None or "switch-box-content" not in details.get("class", ()):
+            continue
+        name = " ".join(_text(title).split())
+        status = details.select_one(":scope > .tags > span")
+        if name.casefold().startswith("группа ") and status is not None and _text(status).casefold() == "учащийся":
+            active.add(name)
+    return active
+
+
 def extract_next_week_id(html: str) -> str | None:
     """Находит data-week для кнопки «следующая неделя» на странице расписания."""
     soup = _soup(html)
